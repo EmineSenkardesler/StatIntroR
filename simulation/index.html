@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light} body{margin:0} img{max-width:100%} [hidden]{display:none!important}
+a.home{font-family:var(--mono); font-size:13px; color:var(--muted); text-decoration:none} a.home:hover{color:var(--ink); text-decoration:underline}</style>
+<title>Simulation and Models Step by Step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;600;700&family=Spectral:wght@500;600&display=swap">
+<style>
+/* Layout: the figure on the left, the notebook page on the right. Same bench as the Week 12 PCA and Week 13 design pages. */
+:root{
+  --bg:#ECEFEB; --surface:#F8F9F6; --ink:#1B2220; --muted:#58635E; --rule:#CBD2CA; --grid:#DFE3DC; --onink:#F8F9F6;
+  --acc:#2443C0; --acc2:#0A7C5F;
+  /* series colors follow the pre-lecture palettes: goldenrod2 for predators, skyblue for prey */
+  --ta:#D49B12; --tb:#8C918B; --tc:#5FAEDB; --td:#B0302B; --te:#CDBB93; --tf:#23356E;
+  --on-ta:#1B2220; --on-tb:#1B2220; --on-tc:#1B2220; --on-td:#F8F9F6; --on-te:#1B2220; --on-tf:#F8F9F6;
+  --display:"Spectral", Georgia, "Times New Roman", serif;
+  --body:"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121715; --surface:#1A201E; --ink:#E5EAE7; --muted:#9BA6A1; --rule:#323B37; --grid:#262E2B; --onink:#121715;
+    --acc:#8AA2FF; --acc2:#52C9A3;
+    --ta:#E2B23A; --tb:#A3A9A2; --tc:#74BDE6; --td:#E0605A; --te:#D9C9A3; --tf:#8EA2E8;
+    --on-ta:#121715; --on-tb:#121715; --on-tc:#121715; --on-td:#121715; --on-te:#121715; --on-tf:#121715;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121715; --surface:#1A201E; --ink:#E5EAE7; --muted:#9BA6A1; --rule:#323B37; --grid:#262E2B; --onink:#121715;
+  --acc:#8AA2FF; --acc2:#52C9A3;
+  --ta:#E2B23A; --tb:#A3A9A2; --tc:#74BDE6; --td:#E0605A; --te:#D9C9A3; --tf:#8EA2E8;
+  --on-ta:#121715; --on-tb:#121715; --on-tc:#121715; --on-td:#121715; --on-te:#121715; --on-tf:#121715;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg); color:var(--ink); font-family:var(--body); font-size:16px; line-height:1.55}
+.wrap{max-width:1200px; margin:0 auto; padding-block:28px 40px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex; flex-direction:column; gap:22px}
+header{display:flex; flex-direction:column; gap:6px; max-width:70ch}
+.eyebrow{font-family:var(--mono); font-size:12.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+h1{font-family:var(--display); font-weight:600; font-size:clamp(30px, 4.4vw, 44px); line-height:1.08; margin:0; text-wrap:balance}
+.lede{margin:0; color:var(--muted)}
+.bench{display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:28px; align-items:start}
+.stage{margin:0; background:var(--surface); border:1px solid var(--rule); border-radius:8px; padding:10px 10px 12px; position:sticky; top:calc(env(safe-area-inset-top, 0px) + 12px); display:flex; flex-direction:column; gap:6px}
+.stage svg{display:block; width:100%; height:auto}
+.legend{display:flex; flex-wrap:wrap; gap:6px 16px; padding:0 8px; font-size:14px; color:var(--muted); min-height:20px}
+.legend span{display:inline-flex; align-items:center; gap:7px}
+.legend i{width:13px; height:13px; border-radius:3px; display:inline-block}
+.legend i.ln{height:0; border-radius:0; border-top:3px solid var(--ink)}
+.legend i.dash{height:0; border-radius:0; border-top:2px dashed var(--muted)}
+.notes{min-width:0; display:flex; flex-direction:column; gap:14px}
+.stepmeta{font-family:var(--mono); font-size:13px; color:var(--muted); letter-spacing:.04em}
+.notes h2{font-family:var(--display); font-weight:600; font-size:clamp(24px, 2.8vw, 30px); line-height:1.15; margin:0; text-wrap:balance}
+#stepbody{display:flex; flex-direction:column; gap:10px; max-width:62ch}
+#stepbody p, #stepbody ul{margin:0}
+#stepbody ul{padding-left:20px; display:flex; flex-direction:column; gap:4px}
+code{font-family:var(--mono); font-size:.86em; background:var(--grid); padding:1px 5px; border-radius:4px}
+.widget{display:flex; flex-direction:column; gap:12px; min-width:0}
+.widget:empty{display:none}
+.panel{border:1px solid var(--rule); background:var(--surface); border-radius:8px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; min-width:0}
+.panel h3{margin:0; font-size:12.5px; font-family:var(--mono); font-weight:500; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.cap{font-size:14px; color:var(--muted); margin:0}
+.model{font-family:var(--display); font-size:22px; line-height:1.45}
+.formula{font-family:var(--display); font-size:19px; line-height:1.4}
+.row{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+pre.code{margin:0; font-family:var(--mono); font-size:13px; background:var(--grid); padding:8px 10px; border-radius:6px; overflow-x:auto; white-space:pre}
+pre.code .out{color:var(--muted)}
+pre.code .ln{display:inline-block; min-width:100%; border-radius:3px; transition:background .2s}
+pre.code .ln.hl{background:color-mix(in srgb, var(--acc) 24%, transparent)}
+pre.code .ln.hl2{background:color-mix(in srgb, var(--acc2) 20%, transparent)}
+.num{font-family:var(--mono); font-variant-numeric:tabular-nums}
+table{border-collapse:collapse; width:100%; font-size:14.5px}
+th, td{padding:5px 8px; text-align:right; border-bottom:1px solid var(--rule)}
+th:first-child, td:first-child{text-align:left}
+thead th{font-family:var(--mono); font-weight:500; font-size:12.5px; color:var(--muted); letter-spacing:.03em}
+td.num{font-family:var(--mono)}
+table.left th, table.left td{text-align:left}
+.tablewrap{overflow-x:auto}
+.cards{display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px}
+.card{border:1px solid var(--rule); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:4px}
+.card.on{border-color:var(--acc); background:color-mix(in srgb, var(--acc) 9%, transparent)}
+.card b{font-size:14px}
+.card .big{font-family:var(--mono); font-size:22px; line-height:1.15}
+.card small{font-size:13px; color:var(--muted)}
+.tabs{display:flex; flex-wrap:wrap; gap:6px}
+.tabs button{padding:6px 11px; font-size:14px; border-color:var(--rule)}
+.tabs button[aria-pressed="true"]{background:var(--ink); color:var(--onink); border-color:var(--ink)}
+.ctl{display:grid; grid-template-columns:auto minmax(0, 1fr) 4.5em; gap:8px 12px; align-items:center; font-size:14.5px}
+.ctl output{font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right}
+input[type="range"]{width:100%; accent-color:var(--acc)}
+input[type="number"]{font:inherit; font-family:var(--mono); width:9ch; padding:7px 8px; border:1px solid var(--rule); border-radius:6px; background:var(--surface); color:var(--ink)}
+input:focus-visible{outline:2px solid var(--acc); outline-offset:2px}
+.quiz .q{display:flex; flex-direction:column; gap:6px; padding-bottom:10px; border-bottom:1px solid var(--rule)}
+.quiz .q:last-child{border-bottom:0; padding-bottom:0}
+.quiz p{margin:0}
+.quiz .opts{display:flex; flex-wrap:wrap; gap:6px}
+.quiz .opts button{padding:5px 10px; font-size:13.5px; font-family:var(--mono); border-color:var(--rule)}
+.quiz .opts button.right{background:var(--acc2); border-color:var(--acc2); color:var(--onink)}
+.quiz .opts button.wrong{border-color:var(--td); color:var(--td)}
+.quiz .fb{font-size:14px; color:var(--muted)}
+.controls{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:4px}
+button{font:inherit; font-size:15px; border-radius:6px; padding:8px 16px; cursor:pointer; border:1px solid var(--ink); background:transparent; color:var(--ink)}
+button.primary{background:var(--ink); color:var(--onink)}
+button:disabled{opacity:.35; cursor:default}
+button:focus-visible{outline:2px solid var(--acc); outline-offset:2px}
+.spacer{flex:1}
+.dots{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px}
+.dots button{width:32px; height:32px; padding:0; border-radius:50%; border-color:var(--rule); color:var(--muted); font-family:var(--mono); font-size:13px}
+.dots button[aria-current="step"]{background:var(--acc); border-color:var(--acc); color:var(--onink)}
+footer{font-size:13.5px; color:var(--muted); max-width:84ch; border-top:1px solid var(--rule); padding-top:12px; display:flex; flex-direction:column; gap:6px}
+footer p{margin:0}
+/* SVG marks */
+.chipt{font:600 15px var(--body)}
+.cm{font:500 15px var(--mono)}
+.cms{font:500 14px var(--mono)}
+.calc{fill:var(--ink); font:500 16px var(--mono)}
+.eq{fill:var(--ink); font:500 19px var(--mono)}
+.tick{fill:var(--muted); font:14px var(--mono)}
+.tiny{fill:var(--muted); font:12.5px var(--mono)}
+.lab{fill:var(--ink); font:600 15px var(--body)}
+.labm{fill:var(--muted); font:500 13px var(--mono)}
+.big{font:600 22px var(--body)}
+.halo{paint-order:stroke; stroke:var(--surface); stroke-width:5px; stroke-linejoin:round}
+.grid{stroke:var(--grid); stroke-width:1}
+.frame{fill:none; stroke:var(--rule)}
+.slot{fill:none; stroke:var(--rule); stroke-dasharray:4 4}
+@media (max-width: 880px){ .bench{grid-template-columns:minmax(0,1fr)} .stage{position:static} }
+@media (prefers-reduced-motion: reduce){ pre.code .ln{transition:none} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a class="home" href="../">← All StatIntroR walkthroughs</a>
+    <div class="eyebrow">CPSC 442 · Week 14 · Simulations and models</div>
+    <h1>Simulation and models, step by step</h1>
+    <p class="lede">How R makes random numbers, what the r, d, p and q functions return, and how the notes simulate an experiment, plan a sample size and run a predator and prey model, using the code and seeds from the Week 14 pre-lecture.</p>
+  </header>
+
+  <main class="bench">
+    <figure class="stage">
+      <svg id="stage" viewBox="0 0 600 560" role="img" aria-labelledby="steptitle"></svg>
+      <figcaption id="stagecap" class="legend"></figcaption>
+    </figure>
+
+    <section class="notes" aria-live="polite">
+      <div class="stepmeta">Step <span id="stepnum">1</span> of <span id="stepcount">11</span></div>
+      <h2 id="steptitle"></h2>
+      <div id="stepbody"></div>
+      <div id="widget" class="widget"></div>
+      <div class="controls">
+        <button id="prev" type="button">Back</button>
+        <button id="replay" type="button">Replay</button>
+        <span class="spacer"></span>
+        <button id="next" type="button" class="primary">Next</button>
+      </div>
+      <ol class="dots" id="dots" aria-label="Steps"></ol>
+    </section>
+  </main>
+
+  <footer>
+    <p>All numbers come from the Week 14 pre-lecture code, run in R 4.5.2. The notes call <code>set.seed(217)</code> once, before the second <code>runif()</code>, so the coin flips, bat counts and corn yields here are the same ones the knitted notes print. The 40 normal draws in step 5 come from <code>set.seed(217)</code> followed by <code>rnorm(40)</code>. Sample sizes come from the notes' formula and loop, and the predator and prey curves come from <code>deSolve::ode()</code> with the notes' parameters.</p>
+    <p>Anything marked as drawn or solved in your browser (new random numbers, the 500 coin experiments, a moved slider on the predator and prey model) is computed on this page and will differ from R.</p>
+  </footer>
+</div>
+
+<script>
+/* ---------- numbers from R (Week 14 pre-lecture code) ---------- */
+const D = {"lcg":[0.76385080445,0.61848756153,0.7613730219,0.19478674552,0.3085334831,0.75922561036,0.82757937163,0.51607254947,0.24840595989,0.4774191417,0.63867323004,0.21312233638,0.44391952162,0.9102381975,0.65073177178,0.27513297433,0.04773861046,0.16330238858,0.92470844759,0.12514453732,0.39971588093,0.35141563976,0.092074399551,0.74472232317,0.34751726189],"u_seed":[0.41769125476,0.14697524416,0.25849012798,0.83447574708,0.06045263214,0.66080692364,0.69165335316,0.80502890842,0.74394748011,0.049396078568,0.22667322401,0.98422896769,0.61858236627,0.17449064669,0.27174818772,0.13945932291,0.53703375882,0.31610913039,0.36656335508,0.68140738038,0.45989972516,0.43264212925,0.74134616414,0.99379069847,0.53833404253],"coin":[1,0,1,0,1,1,1,1,0,0,1,1],"binom":{"d":[0.000244140625,0.0029296875,0.01611328125,0.0537109375,0.12084960938,0.193359375,0.2255859375,0.193359375,0.12084960938,0.0537109375,0.01611328125,0.0029296875,0.000244140625],"d5":0.193359375,"p5":0.38720703125,"q60":6},"pois":{"d06":[0.54881163609,0.32928698166,0.098786094497,0.019757218899,0.0029635828349,0.00035562994019,0.000035562994019,0.0000030482566302,2.2861924726e-7,1.5241283151e-8,9.1447698906e-10,4.9880563039e-11,2.494028152e-12],"d45":[0.011108996538,0.049990484422,0.11247858995,0.16871788492,0.18980762054,0.17082685849,0.12812014386,0.082362949627,0.046329159165,0.023164579583,0.010424060812,0.0042643885141,0.0015991456928],"d3":0.019757218899,"p3":0.99664193115,"ge3":0.023115287753,"bats06":[0,0,0,2,1,0,1,1],"bats45":[5,4,2,5,6,4,7,5]},"corn":{"f1":[147.55,200.71,110.51,144.06,176.17,147.42,127.98,159.06,156.52,183.43,144.33,139.89,161.46,182.46,127.12,229.21,188.02,129.26,154.74,129.01,179.95,165.44,168.52,132.43,168.28],"f2":[136.81,144.02,120.37,130.53,137.31,137.37,123.93,139.36,144.16,132.73,121.09,114.54,104.47,146.33,125.13,112.69,145.31,135.02,132.39,128.93,128.5,110.4,121.29,154.91,144.48],"f3":[178.32,171.71,181.48,164.22,175.81,171.78,205.89,204.9,139.12,159.59,185.14,195.57,198.26,175.28,184.92,193.7,187.36,211.01,189.07,134.11,163.42,199.84,158.8,150.94,201.53],"mean":[158.140448104,130.8824667751,179.2707413503],"sd":[27.011512741,12.7075408707,20.6537773416]},"mapply":{"V1":[133.49,159.49,152.61,145.03,115.01,182.18,187.37,191.9,160.31,150.02,219.53,176.41,181.31,144.08,176.69,156.16,174.75,190.51,167.11,141.69,202.31,154.69,163.68,194.53,143.07],"V2":[142.28,123.49,125.53,128.12,157.71,129.8,129.89,131.37,140.92,141.96,103.82,134.33,120.31,117.29,136.36,139.76,123.88,137.26,131.66,131.59,108.55,141.4,125.23,149.12,114.75],"V3":[186.37,173.59,168.95,174.95,192.59,157.93,219.77,203.87,150.41,165.99,208.24,182.13,173.36,193.25,188.6,175.57,196.31,168.33,156.95,191.9,162.66,174.64,154.36,205.62,172.74],"mean":[166.5576913717,130.6546672848,179.9622499029],"sd":[24.1069727799,12.3145688441,18.2392326161]},"z99":2.5758293035,"n_one":60,"z":[1.644853627,1.6953977103,1.7506860713,1.811910673,1.8807936082,1.9599639845,2.0537489106,2.1700903776,2.326347874,2.5758293035],"grid":[{"W":0.25,"sigma":0.1,"conf":0.9,"z":1.644853627,"n":2},{"W":0.25,"sigma":0.1,"conf":0.91,"z":1.6953977103,"n":2},{"W":0.25,"sigma":0.1,"conf":0.92,"z":1.7506860713,"n":2},{"W":0.25,"sigma":0.1,"conf":0.93,"z":1.811910673,"n":3},{"W":0.25,"sigma":0.1,"conf":0.94,"z":1.8807936082,"n":3},{"W":0.25,"sigma":0.1,"conf":0.95,"z":1.9599639845,"n":3},{"W":0.25,"sigma":0.1,"conf":0.96,"z":2.0537489106,"n":3},{"W":0.25,"sigma":0.1,"conf":0.97,"z":2.1700903776,"n":4},{"W":0.25,"sigma":0.1,"conf":0.98,"z":2.326347874,"n":4},{"W":0.25,"sigma":0.1,"conf":0.99,"z":2.5758293035,"n":5},{"W":0.25,"sigma":0.2,"conf":0.9,"z":1.644853627,"n":7},{"W":0.25,"sigma":0.2,"conf":0.91,"z":1.6953977103,"n":8},{"W":0.25,"sigma":0.2,"conf":0.92,"z":1.7506860713,"n":8},{"W":0.25,"sigma":0.2,"conf":0.93,"z":1.811910673,"n":9},{"W":0.25,"sigma":0.2,"conf":0.94,"z":1.8807936082,"n":10},{"W":0.25,"sigma":0.2,"conf":0.95,"z":1.9599639845,"n":10},{"W":0.25,"sigma":0.2,"conf":0.96,"z":2.0537489106,"n":11},{"W":0.25,"sigma":0.2,"conf":0.97,"z":2.1700903776,"n":13},{"W":0.25,"sigma":0.2,"conf":0.98,"z":2.326347874,"n":14},{"W":0.25,"sigma":0.2,"conf":0.99,"z":2.5758293035,"n":17},{"W":0.25,"sigma":0.3,"conf":0.9,"z":1.644853627,"n":16},{"W":0.25,"sigma":0.3,"conf":0.91,"z":1.6953977103,"n":17},{"W":0.25,"sigma":0.3,"conf":0.92,"z":1.7506860713,"n":18},{"W":0.25,"sigma":0.3,"conf":0.93,"z":1.811910673,"n":19},{"W":0.25,"sigma":0.3,"conf":0.94,"z":1.8807936082,"n":21},{"W":0.25,"sigma":0.3,"conf":0.95,"z":1.9599639845,"n":23},{"W":0.25,"sigma":0.3,"conf":0.96,"z":2.0537489106,"n":25},{"W":0.25,"sigma":0.3,"conf":0.97,"z":2.1700903776,"n":28},{"W":0.25,"sigma":0.3,"conf":0.98,"z":2.326347874,"n":32},{"W":0.25,"sigma":0.3,"conf":0.99,"z":2.5758293035,"n":39},{"W":0.25,"sigma":0.4,"conf":0.9,"z":1.644853627,"n":28},{"W":0.25,"sigma":0.4,"conf":0.91,"z":1.6953977103,"n":30},{"W":0.25,"sigma":0.4,"conf":0.92,"z":1.7506860713,"n":32},{"W":0.25,"sigma":0.4,"conf":0.93,"z":1.811910673,"n":34},{"W":0.25,"sigma":0.4,"conf":0.94,"z":1.8807936082,"n":37},{"W":0.25,"sigma":0.4,"conf":0.95,"z":1.9599639845,"n":40},{"W":0.25,"sigma":0.4,"conf":0.96,"z":2.0537489106,"n":44},{"W":0.25,"sigma":0.4,"conf":0.97,"z":2.1700903776,"n":49},{"W":0.25,"sigma":0.4,"conf":0.98,"z":2.326347874,"n":56},{"W":0.25,"sigma":0.4,"conf":0.99,"z":2.5758293035,"n":68},{"W":0.25,"sigma":0.5,"conf":0.9,"z":1.644853627,"n":44},{"W":0.25,"sigma":0.5,"conf":0.91,"z":1.6953977103,"n":46},{"W":0.25,"sigma":0.5,"conf":0.92,"z":1.7506860713,"n":50},{"W":0.25,"sigma":0.5,"conf":0.93,"z":1.811910673,"n":53},{"W":0.25,"sigma":0.5,"conf":0.94,"z":1.8807936082,"n":57},{"W":0.25,"sigma":0.5,"conf":0.95,"z":1.9599639845,"n":62},{"W":0.25,"sigma":0.5,"conf":0.96,"z":2.0537489106,"n":68},{"W":0.25,"sigma":0.5,"conf":0.97,"z":2.1700903776,"n":76},{"W":0.25,"sigma":0.5,"conf":0.98,"z":2.326347874,"n":87},{"W":0.25,"sigma":0.5,"conf":0.99,"z":2.5758293035,"n":107},{"W":0.25,"sigma":0.6,"conf":0.9,"z":1.644853627,"n":63},{"W":0.25,"sigma":0.6,"conf":0.91,"z":1.6953977103,"n":67},{"W":0.25,"sigma":0.6,"conf":0.92,"z":1.7506860713,"n":71},{"W":0.25,"sigma":0.6,"conf":0.93,"z":1.811910673,"n":76},{"W":0.25,"sigma":0.6,"conf":0.94,"z":1.8807936082,"n":82},{"W":0.25,"sigma":0.6,"conf":0.95,"z":1.9599639845,"n":89},{"W":0.25,"sigma":0.6,"conf":0.96,"z":2.0537489106,"n":98},{"W":0.25,"sigma":0.6,"conf":0.97,"z":2.1700903776,"n":109},{"W":0.25,"sigma":0.6,"conf":0.98,"z":2.326347874,"n":125},{"W":0.25,"sigma":0.6,"conf":0.99,"z":2.5758293035,"n":153},{"W":0.25,"sigma":0.7,"conf":0.9,"z":1.644853627,"n":85},{"W":0.25,"sigma":0.7,"conf":0.91,"z":1.6953977103,"n":91},{"W":0.25,"sigma":0.7,"conf":0.92,"z":1.7506860713,"n":97},{"W":0.25,"sigma":0.7,"conf":0.93,"z":1.811910673,"n":103},{"W":0.25,"sigma":0.7,"conf":0.94,"z":1.8807936082,"n":111},{"W":0.25,"sigma":0.7,"conf":0.95,"z":1.9599639845,"n":121},{"W":0.25,"sigma":0.7,"conf":0.96,"z":2.0537489106,"n":133},{"W":0.25,"sigma":0.7,"conf":0.97,"z":2.1700903776,"n":148},{"W":0.25,"sigma":0.7,"conf":0.98,"z":2.326347874,"n":170},{"W":0.25,"sigma":0.7,"conf":0.99,"z":2.5758293035,"n":209},{"W":0.25,"sigma":0.8,"conf":0.9,"z":1.644853627,"n":111},{"W":0.25,"sigma":0.8,"conf":0.91,"z":1.6953977103,"n":118},{"W":0.25,"sigma":0.8,"conf":0.92,"z":1.7506860713,"n":126},{"W":0.25,"sigma":0.8,"conf":0.93,"z":1.811910673,"n":135},{"W":0.25,"sigma":0.8,"conf":0.94,"z":1.8807936082,"n":145},{"W":0.25,"sigma":0.8,"conf":0.95,"z":1.9599639845,"n":158},{"W":0.25,"sigma":0.8,"conf":0.96,"z":2.0537489106,"n":173},{"W":0.25,"sigma":0.8,"conf":0.97,"z":2.1700903776,"n":193},{"W":0.25,"sigma":0.8,"conf":0.98,"z":2.326347874,"n":222},{"W":0.25,"sigma":0.8,"conf":0.99,"z":2.5758293035,"n":272},{"W":0.25,"sigma":0.9,"conf":0.9,"z":1.644853627,"n":141},{"W":0.25,"sigma":0.9,"conf":0.91,"z":1.6953977103,"n":150},{"W":0.25,"sigma":0.9,"conf":0.92,"z":1.7506860713,"n":159},{"W":0.25,"sigma":0.9,"conf":0.93,"z":1.811910673,"n":171},{"W":0.25,"sigma":0.9,"conf":0.94,"z":1.8807936082,"n":184},{"W":0.25,"sigma":0.9,"conf":0.95,"z":1.9599639845,"n":200},{"W":0.25,"sigma":0.9,"conf":0.96,"z":2.0537489106,"n":219},{"W":0.25,"sigma":0.9,"conf":0.97,"z":2.1700903776,"n":245},{"W":0.25,"sigma":0.9,"conf":0.98,"z":2.326347874,"n":281},{"W":0.25,"sigma":0.9,"conf":0.99,"z":2.5758293035,"n":344},{"W":0.25,"sigma":1,"conf":0.9,"z":1.644853627,"n":174},{"W":0.25,"sigma":1,"conf":0.91,"z":1.6953977103,"n":184},{"W":0.25,"sigma":1,"conf":0.92,"z":1.7506860713,"n":197},{"W":0.25,"sigma":1,"conf":0.93,"z":1.811910673,"n":211},{"W":0.25,"sigma":1,"conf":0.94,"z":1.8807936082,"n":227},{"W":0.25,"sigma":1,"conf":0.95,"z":1.9599639845,"n":246},{"W":0.25,"sigma":1,"conf":0.96,"z":2.0537489106,"n":270},{"W":0.25,"sigma":1,"conf":0.97,"z":2.1700903776,"n":302},{"W":0.25,"sigma":1,"conf":0.98,"z":2.326347874,"n":347},{"W":0.25,"sigma":1,"conf":0.99,"z":2.5758293035,"n":425},{"W":0.5,"sigma":0.1,"conf":0.9,"z":1.644853627,"n":1},{"W":0.5,"sigma":0.1,"conf":0.91,"z":1.6953977103,"n":1},{"W":0.5,"sigma":0.1,"conf":0.92,"z":1.7506860713,"n":1},{"W":0.5,"sigma":0.1,"conf":0.93,"z":1.811910673,"n":1},{"W":0.5,"sigma":0.1,"conf":0.94,"z":1.8807936082,"n":1},{"W":0.5,"sigma":0.1,"conf":0.95,"z":1.9599639845,"n":1},{"W":0.5,"sigma":0.1,"conf":0.96,"z":2.0537489106,"n":1},{"W":0.5,"sigma":0.1,"conf":0.97,"z":2.1700903776,"n":1},{"W":0.5,"sigma":0.1,"conf":0.98,"z":2.326347874,"n":1},{"W":0.5,"sigma":0.1,"conf":0.99,"z":2.5758293035,"n":2},{"W":0.5,"sigma":0.2,"conf":0.9,"z":1.644853627,"n":2},{"W":0.5,"sigma":0.2,"conf":0.91,"z":1.6953977103,"n":2},{"W":0.5,"sigma":0.2,"conf":0.92,"z":1.7506860713,"n":2},{"W":0.5,"sigma":0.2,"conf":0.93,"z":1.811910673,"n":3},{"W":0.5,"sigma":0.2,"conf":0.94,"z":1.8807936082,"n":3},{"W":0.5,"sigma":0.2,"conf":0.95,"z":1.9599639845,"n":3},{"W":0.5,"sigma":0.2,"conf":0.96,"z":2.0537489106,"n":3},{"W":0.5,"sigma":0.2,"conf":0.97,"z":2.1700903776,"n":4},{"W":0.5,"sigma":0.2,"conf":0.98,"z":2.326347874,"n":4},{"W":0.5,"sigma":0.2,"conf":0.99,"z":2.5758293035,"n":5},{"W":0.5,"sigma":0.3,"conf":0.9,"z":1.644853627,"n":4},{"W":0.5,"sigma":0.3,"conf":0.91,"z":1.6953977103,"n":5},{"W":0.5,"sigma":0.3,"conf":0.92,"z":1.7506860713,"n":5},{"W":0.5,"sigma":0.3,"conf":0.93,"z":1.811910673,"n":5},{"W":0.5,"sigma":0.3,"conf":0.94,"z":1.8807936082,"n":6},{"W":0.5,"sigma":0.3,"conf":0.95,"z":1.9599639845,"n":6},{"W":0.5,"sigma":0.3,"conf":0.96,"z":2.0537489106,"n":7},{"W":0.5,"sigma":0.3,"conf":0.97,"z":2.1700903776,"n":7},{"W":0.5,"sigma":0.3,"conf":0.98,"z":2.326347874,"n":8},{"W":0.5,"sigma":0.3,"conf":0.99,"z":2.5758293035,"n":10},{"W":0.5,"sigma":0.4,"conf":0.9,"z":1.644853627,"n":7},{"W":0.5,"sigma":0.4,"conf":0.91,"z":1.6953977103,"n":8},{"W":0.5,"sigma":0.4,"conf":0.92,"z":1.7506860713,"n":8},{"W":0.5,"sigma":0.4,"conf":0.93,"z":1.811910673,"n":9},{"W":0.5,"sigma":0.4,"conf":0.94,"z":1.8807936082,"n":10},{"W":0.5,"sigma":0.4,"conf":0.95,"z":1.9599639845,"n":10},{"W":0.5,"sigma":0.4,"conf":0.96,"z":2.0537489106,"n":11},{"W":0.5,"sigma":0.4,"conf":0.97,"z":2.1700903776,"n":13},{"W":0.5,"sigma":0.4,"conf":0.98,"z":2.326347874,"n":14},{"W":0.5,"sigma":0.4,"conf":0.99,"z":2.5758293035,"n":17},{"W":0.5,"sigma":0.5,"conf":0.9,"z":1.644853627,"n":11},{"W":0.5,"sigma":0.5,"conf":0.91,"z":1.6953977103,"n":12},{"W":0.5,"sigma":0.5,"conf":0.92,"z":1.7506860713,"n":13},{"W":0.5,"sigma":0.5,"conf":0.93,"z":1.811910673,"n":14},{"W":0.5,"sigma":0.5,"conf":0.94,"z":1.8807936082,"n":15},{"W":0.5,"sigma":0.5,"conf":0.95,"z":1.9599639845,"n":16},{"W":0.5,"sigma":0.5,"conf":0.96,"z":2.0537489106,"n":17},{"W":0.5,"sigma":0.5,"conf":0.97,"z":2.1700903776,"n":19},{"W":0.5,"sigma":0.5,"conf":0.98,"z":2.326347874,"n":22},{"W":0.5,"sigma":0.5,"conf":0.99,"z":2.5758293035,"n":27},{"W":0.5,"sigma":0.6,"conf":0.9,"z":1.644853627,"n":16},{"W":0.5,"sigma":0.6,"conf":0.91,"z":1.6953977103,"n":17},{"W":0.5,"sigma":0.6,"conf":0.92,"z":1.7506860713,"n":18},{"W":0.5,"sigma":0.6,"conf":0.93,"z":1.811910673,"n":19},{"W":0.5,"sigma":0.6,"conf":0.94,"z":1.8807936082,"n":21},{"W":0.5,"sigma":0.6,"conf":0.95,"z":1.9599639845,"n":23},{"W":0.5,"sigma":0.6,"conf":0.96,"z":2.0537489106,"n":25},{"W":0.5,"sigma":0.6,"conf":0.97,"z":2.1700903776,"n":28},{"W":0.5,"sigma":0.6,"conf":0.98,"z":2.326347874,"n":32},{"W":0.5,"sigma":0.6,"conf":0.99,"z":2.5758293035,"n":39},{"W":0.5,"sigma":0.7,"conf":0.9,"z":1.644853627,"n":22},{"W":0.5,"sigma":0.7,"conf":0.91,"z":1.6953977103,"n":23},{"W":0.5,"sigma":0.7,"conf":0.92,"z":1.7506860713,"n":25},{"W":0.5,"sigma":0.7,"conf":0.93,"z":1.811910673,"n":26},{"W":0.5,"sigma":0.7,"conf":0.94,"z":1.8807936082,"n":28},{"W":0.5,"sigma":0.7,"conf":0.95,"z":1.9599639845,"n":31},{"W":0.5,"sigma":0.7,"conf":0.96,"z":2.0537489106,"n":34},{"W":0.5,"sigma":0.7,"conf":0.97,"z":2.1700903776,"n":37},{"W":0.5,"sigma":0.7,"conf":0.98,"z":2.326347874,"n":43},{"W":0.5,"sigma":0.7,"conf":0.99,"z":2.5758293035,"n":53},{"W":0.5,"sigma":0.8,"conf":0.9,"z":1.644853627,"n":28},{"W":0.5,"sigma":0.8,"conf":0.91,"z":1.6953977103,"n":30},{"W":0.5,"sigma":0.8,"conf":0.92,"z":1.7506860713,"n":32},{"W":0.5,"sigma":0.8,"conf":0.93,"z":1.811910673,"n":34},{"W":0.5,"sigma":0.8,"conf":0.94,"z":1.8807936082,"n":37},{"W":0.5,"sigma":0.8,"conf":0.95,"z":1.9599639845,"n":40},{"W":0.5,"sigma":0.8,"conf":0.96,"z":2.0537489106,"n":44},{"W":0.5,"sigma":0.8,"conf":0.97,"z":2.1700903776,"n":49},{"W":0.5,"sigma":0.8,"conf":0.98,"z":2.326347874,"n":56},{"W":0.5,"sigma":0.8,"conf":0.99,"z":2.5758293035,"n":68},{"W":0.5,"sigma":0.9,"conf":0.9,"z":1.644853627,"n":36},{"W":0.5,"sigma":0.9,"conf":0.91,"z":1.6953977103,"n":38},{"W":0.5,"sigma":0.9,"conf":0.92,"z":1.7506860713,"n":40},{"W":0.5,"sigma":0.9,"conf":0.93,"z":1.811910673,"n":43},{"W":0.5,"sigma":0.9,"conf":0.94,"z":1.8807936082,"n":46},{"W":0.5,"sigma":0.9,"conf":0.95,"z":1.9599639845,"n":50},{"W":0.5,"sigma":0.9,"conf":0.96,"z":2.0537489106,"n":55},{"W":0.5,"sigma":0.9,"conf":0.97,"z":2.1700903776,"n":62},{"W":0.5,"sigma":0.9,"conf":0.98,"z":2.326347874,"n":71},{"W":0.5,"sigma":0.9,"conf":0.99,"z":2.5758293035,"n":86},{"W":0.5,"sigma":1,"conf":0.9,"z":1.644853627,"n":44},{"W":0.5,"sigma":1,"conf":0.91,"z":1.6953977103,"n":46},{"W":0.5,"sigma":1,"conf":0.92,"z":1.7506860713,"n":50},{"W":0.5,"sigma":1,"conf":0.93,"z":1.811910673,"n":53},{"W":0.5,"sigma":1,"conf":0.94,"z":1.8807936082,"n":57},{"W":0.5,"sigma":1,"conf":0.95,"z":1.9599639845,"n":62},{"W":0.5,"sigma":1,"conf":0.96,"z":2.0537489106,"n":68},{"W":0.5,"sigma":1,"conf":0.97,"z":2.1700903776,"n":76},{"W":0.5,"sigma":1,"conf":0.98,"z":2.326347874,"n":87},{"W":0.5,"sigma":1,"conf":0.99,"z":2.5758293035,"n":107},{"W":1,"sigma":0.1,"conf":0.9,"z":1.644853627,"n":1},{"W":1,"sigma":0.1,"conf":0.91,"z":1.6953977103,"n":1},{"W":1,"sigma":0.1,"conf":0.92,"z":1.7506860713,"n":1},{"W":1,"sigma":0.1,"conf":0.93,"z":1.811910673,"n":1},{"W":1,"sigma":0.1,"conf":0.94,"z":1.8807936082,"n":1},{"W":1,"sigma":0.1,"conf":0.95,"z":1.9599639845,"n":1},{"W":1,"sigma":0.1,"conf":0.96,"z":2.0537489106,"n":1},{"W":1,"sigma":0.1,"conf":0.97,"z":2.1700903776,"n":1},{"W":1,"sigma":0.1,"conf":0.98,"z":2.326347874,"n":1},{"W":1,"sigma":0.1,"conf":0.99,"z":2.5758293035,"n":1},{"W":1,"sigma":0.2,"conf":0.9,"z":1.644853627,"n":1},{"W":1,"sigma":0.2,"conf":0.91,"z":1.6953977103,"n":1},{"W":1,"sigma":0.2,"conf":0.92,"z":1.7506860713,"n":1},{"W":1,"sigma":0.2,"conf":0.93,"z":1.811910673,"n":1},{"W":1,"sigma":0.2,"conf":0.94,"z":1.8807936082,"n":1},{"W":1,"sigma":0.2,"conf":0.95,"z":1.9599639845,"n":1},{"W":1,"sigma":0.2,"conf":0.96,"z":2.0537489106,"n":1},{"W":1,"sigma":0.2,"conf":0.97,"z":2.1700903776,"n":1},{"W":1,"sigma":0.2,"conf":0.98,"z":2.326347874,"n":1},{"W":1,"sigma":0.2,"conf":0.99,"z":2.5758293035,"n":2},{"W":1,"sigma":0.3,"conf":0.9,"z":1.644853627,"n":1},{"W":1,"sigma":0.3,"conf":0.91,"z":1.6953977103,"n":2},{"W":1,"sigma":0.3,"conf":0.92,"z":1.7506860713,"n":2},{"W":1,"sigma":0.3,"conf":0.93,"z":1.811910673,"n":2},{"W":1,"sigma":0.3,"conf":0.94,"z":1.8807936082,"n":2},{"W":1,"sigma":0.3,"conf":0.95,"z":1.9599639845,"n":2},{"W":1,"sigma":0.3,"conf":0.96,"z":2.0537489106,"n":2},{"W":1,"sigma":0.3,"conf":0.97,"z":2.1700903776,"n":2},{"W":1,"sigma":0.3,"conf":0.98,"z":2.326347874,"n":2},{"W":1,"sigma":0.3,"conf":0.99,"z":2.5758293035,"n":3},{"W":1,"sigma":0.4,"conf":0.9,"z":1.644853627,"n":2},{"W":1,"sigma":0.4,"conf":0.91,"z":1.6953977103,"n":2},{"W":1,"sigma":0.4,"conf":0.92,"z":1.7506860713,"n":2},{"W":1,"sigma":0.4,"conf":0.93,"z":1.811910673,"n":3},{"W":1,"sigma":0.4,"conf":0.94,"z":1.8807936082,"n":3},{"W":1,"sigma":0.4,"conf":0.95,"z":1.9599639845,"n":3},{"W":1,"sigma":0.4,"conf":0.96,"z":2.0537489106,"n":3},{"W":1,"sigma":0.4,"conf":0.97,"z":2.1700903776,"n":4},{"W":1,"sigma":0.4,"conf":0.98,"z":2.326347874,"n":4},{"W":1,"sigma":0.4,"conf":0.99,"z":2.5758293035,"n":5},{"W":1,"sigma":0.5,"conf":0.9,"z":1.644853627,"n":3},{"W":1,"sigma":0.5,"conf":0.91,"z":1.6953977103,"n":3},{"W":1,"sigma":0.5,"conf":0.92,"z":1.7506860713,"n":4},{"W":1,"sigma":0.5,"conf":0.93,"z":1.811910673,"n":4},{"W":1,"sigma":0.5,"conf":0.94,"z":1.8807936082,"n":4},{"W":1,"sigma":0.5,"conf":0.95,"z":1.9599639845,"n":4},{"W":1,"sigma":0.5,"conf":0.96,"z":2.0537489106,"n":5},{"W":1,"sigma":0.5,"conf":0.97,"z":2.1700903776,"n":5},{"W":1,"sigma":0.5,"conf":0.98,"z":2.326347874,"n":6},{"W":1,"sigma":0.5,"conf":0.99,"z":2.5758293035,"n":7},{"W":1,"sigma":0.6,"conf":0.9,"z":1.644853627,"n":4},{"W":1,"sigma":0.6,"conf":0.91,"z":1.6953977103,"n":5},{"W":1,"sigma":0.6,"conf":0.92,"z":1.7506860713,"n":5},{"W":1,"sigma":0.6,"conf":0.93,"z":1.811910673,"n":5},{"W":1,"sigma":0.6,"conf":0.94,"z":1.8807936082,"n":6},{"W":1,"sigma":0.6,"conf":0.95,"z":1.9599639845,"n":6},{"W":1,"sigma":0.6,"conf":0.96,"z":2.0537489106,"n":7},{"W":1,"sigma":0.6,"conf":0.97,"z":2.1700903776,"n":7},{"W":1,"sigma":0.6,"conf":0.98,"z":2.326347874,"n":8},{"W":1,"sigma":0.6,"conf":0.99,"z":2.5758293035,"n":10},{"W":1,"sigma":0.7,"conf":0.9,"z":1.644853627,"n":6},{"W":1,"sigma":0.7,"conf":0.91,"z":1.6953977103,"n":6},{"W":1,"sigma":0.7,"conf":0.92,"z":1.7506860713,"n":7},{"W":1,"sigma":0.7,"conf":0.93,"z":1.811910673,"n":7},{"W":1,"sigma":0.7,"conf":0.94,"z":1.8807936082,"n":7},{"W":1,"sigma":0.7,"conf":0.95,"z":1.9599639845,"n":8},{"W":1,"sigma":0.7,"conf":0.96,"z":2.0537489106,"n":9},{"W":1,"sigma":0.7,"conf":0.97,"z":2.1700903776,"n":10},{"W":1,"sigma":0.7,"conf":0.98,"z":2.326347874,"n":11},{"W":1,"sigma":0.7,"conf":0.99,"z":2.5758293035,"n":14},{"W":1,"sigma":0.8,"conf":0.9,"z":1.644853627,"n":7},{"W":1,"sigma":0.8,"conf":0.91,"z":1.6953977103,"n":8},{"W":1,"sigma":0.8,"conf":0.92,"z":1.7506860713,"n":8},{"W":1,"sigma":0.8,"conf":0.93,"z":1.811910673,"n":9},{"W":1,"sigma":0.8,"conf":0.94,"z":1.8807936082,"n":10},{"W":1,"sigma":0.8,"conf":0.95,"z":1.9599639845,"n":10},{"W":1,"sigma":0.8,"conf":0.96,"z":2.0537489106,"n":11},{"W":1,"sigma":0.8,"conf":0.97,"z":2.1700903776,"n":13},{"W":1,"sigma":0.8,"conf":0.98,"z":2.326347874,"n":14},{"W":1,"sigma":0.8,"conf":0.99,"z":2.5758293035,"n":17},{"W":1,"sigma":0.9,"conf":0.9,"z":1.644853627,"n":9},{"W":1,"sigma":0.9,"conf":0.91,"z":1.6953977103,"n":10},{"W":1,"sigma":0.9,"conf":0.92,"z":1.7506860713,"n":10},{"W":1,"sigma":0.9,"conf":0.93,"z":1.811910673,"n":11},{"W":1,"sigma":0.9,"conf":0.94,"z":1.8807936082,"n":12},{"W":1,"sigma":0.9,"conf":0.95,"z":1.9599639845,"n":13},{"W":1,"sigma":0.9,"conf":0.96,"z":2.0537489106,"n":14},{"W":1,"sigma":0.9,"conf":0.97,"z":2.1700903776,"n":16},{"W":1,"sigma":0.9,"conf":0.98,"z":2.326347874,"n":18},{"W":1,"sigma":0.9,"conf":0.99,"z":2.5758293035,"n":22},{"W":1,"sigma":1,"conf":0.9,"z":1.644853627,"n":11},{"W":1,"sigma":1,"conf":0.91,"z":1.6953977103,"n":12},{"W":1,"sigma":1,"conf":0.92,"z":1.7506860713,"n":13},{"W":1,"sigma":1,"conf":0.93,"z":1.811910673,"n":14},{"W":1,"sigma":1,"conf":0.94,"z":1.8807936082,"n":15},{"W":1,"sigma":1,"conf":0.95,"z":1.9599639845,"n":16},{"W":1,"sigma":1,"conf":0.96,"z":2.0537489106,"n":17},{"W":1,"sigma":1,"conf":0.97,"z":2.1700903776,"n":19},{"W":1,"sigma":1,"conf":0.98,"z":2.326347874,"n":22},{"W":1,"sigma":1,"conf":0.99,"z":2.5758293035,"n":27}],"LV":{"t":[0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17,17.5,18,18.5,19,19.5,20,20.5,21,21.5,22,22.5,23,23.5,24,24.5,25,25.5,26,26.5,27,27.5,28,28.5,29,29.5,30,30.5,31,31.5,32,32.5,33,33.5,34,34.5,35,35.5,36,36.5,37,37.5,38,38.5,39,39.5,40,40.5,41,41.5,42,42.5,43,43.5,44,44.5,45,45.5,46,46.5,47,47.5,48,48.5,49,49.5,50],"x":[1,1.3558,1.8494,2.526,3.4322,4.5956,5.9761,7.3734,8.3211,8.1736,6.6896,4.5683,2.7637,1.6038,0.9478,0.5896,0.3917,0.2791,0.213,0.1737,0.1505,0.1381,0.1335,0.1353,0.1432,0.1576,0.1798,0.2118,0.2567,0.3193,0.4062,0.5272,0.6958,0.9314,1.2601,1.7171,2.3458,3.1936,4.2957,5.6348,7.0592,8.1711,8.3354,7.1406,5.0727,3.1355,1.8258,1.0701,0.6564,0.4291,0.3006,0.2258,0.1813,0.1549,0.1403,0.134,0.1343,0.1408,0.1536,0.1738,0.2032,0.2446,0.3025,0.3829,0.4946,0.6504,0.868,1.1717,1.5946,2.1781,2.9696,4.0098,5.2995,6.7287,7.9668,8.4154,7.539,5.5877,3.5456,2.0795,1.2115,0.7335,0.4718,0.3251,0.2402,0.1899,0.1599,0.1429,0.1348,0.1337,0.1387,0.1499,0.1682,0.1952,0.2335,0.287,0.3613,0.4646,0.6085,0.8094,1.0901],"y":[2,1.9185,1.8795,1.8956,1.9887,2.197,2.5876,3.2712,4.3961,6.0423,7.9658,9.5541,10.3575,10.4265,10.0393,9.4314,8.7417,8.0415,7.3653,6.7285,6.1375,5.5934,5.0955,4.6415,4.2291,3.8554,3.5179,3.2143,2.9425,2.7009,2.4883,2.3043,2.1492,2.0248,1.9344,1.8844,1.8858,1.9579,2.134,2.473,3.0742,4.0809,5.6084,7.5128,9.2389,10.2416,10.4622,10.1586,9.5873,8.9087,8.2069,7.523,6.8761,6.2739,5.7187,5.2099,4.7457,4.3236,3.941,3.5951,3.2836,3.0044,2.7557,2.5363,2.3455,2.1835,2.0515,1.9526,1.8922,1.88,1.9329,2.0801,2.3731,2.9002,3.7964,5.1983,7.0499,8.88,10.0799,10.4685,10.2632,9.7375,9.0745,8.3733,7.6829,7.0262,6.413,5.8465,5.3269,4.8523,4.4204,4.0286,3.6742,3.3548,3.0681,2.8122,2.5859,2.3883,2.2194,2.0801,1.9729]},"qn":{"q975":1.9599639845,"p196":0.97500210485,"d0":0.3989422804,"d1":0.24197072452},"P":{"dbinom5":"[1] 0.1933594","pbinom5":"[1] 0.387207","qbinom6":"[1] 6","d06":"[1] 0.01975722","p06":"[1] 0.9966419","g06":"[1] 0.02311529","d45":"[1] 0.1687179","p45":"[1] 0.342296","g45":"[1] 0.8264219","z99":"[1] 2.575829","dnorm1":"[1] 0.2419707","pnorm196":"[1] 0.9750021","qnorm975":"[1] 1.959964","lcg_head":" [1] 0.76385080 0.61848756 0.76137302 0.19478675 0.30853348 0.75922561\n [7] 0.82757937 0.51607255 0.24840596 0.47741914 0.63867323 0.21312234\n[13] 0.44391952 0.91023820 0.65073177 0.27513297 0.04773861 0.16330239\n[19] 0.92470845 0.12514454 0.39971588 0.35141564 0.09207440 0.74472232\n[25] 0.34751726","useed":" [1] 0.41769125 0.14697524 0.25849013 0.83447575 0.06045263 0.66080692\n [7] 0.69165335 0.80502891 0.74394748 0.04939608 0.22667322 0.98422897\n[13] 0.61858237 0.17449065 0.27174819 0.13945932 0.53703376 0.31610913\n[19] 0.36656336 0.68140738 0.45989973 0.43264213 0.74134616 0.99379070\n[25] 0.53833404"},"rn":[-0.2078,-0.648,-1.551,0.5005,0.6556,-0.7498,0.3018,-0.6075,0.093,-0.341,-0.1007,0.6475,0.0962,-1.1301,-1.6144,1.3819,0.3037,-0.275,0.9622,-0.2279,1.7184,-0.1972,0.2337,0.0292,0.2169,-0.0237,0.2766,1.8255,0.0902,0.3715,0.4598,1.8673,1.5949,0.9306,0.5291,0.5892,-1.255,-1.1986,-0.103,-0.5819],"fine":[{"W":0.25,"sigma":0.1,"conf":0.9,"n":2},{"W":0.5,"sigma":0.1,"conf":0.9,"n":1},{"W":1,"sigma":0.1,"conf":0.9,"n":1},{"W":0.25,"sigma":0.15,"conf":0.9,"n":4},{"W":0.5,"sigma":0.15,"conf":0.9,"n":1},{"W":1,"sigma":0.15,"conf":0.9,"n":1},{"W":0.25,"sigma":0.2,"conf":0.9,"n":7},{"W":0.5,"sigma":0.2,"conf":0.9,"n":2},{"W":1,"sigma":0.2,"conf":0.9,"n":1},{"W":0.25,"sigma":0.25,"conf":0.9,"n":11},{"W":0.5,"sigma":0.25,"conf":0.9,"n":3},{"W":1,"sigma":0.25,"conf":0.9,"n":1},{"W":0.25,"sigma":0.3,"conf":0.9,"n":16},{"W":0.5,"sigma":0.3,"conf":0.9,"n":4},{"W":1,"sigma":0.3,"conf":0.9,"n":1},{"W":0.25,"sigma":0.35,"conf":0.9,"n":22},{"W":0.5,"sigma":0.35,"conf":0.9,"n":6},{"W":1,"sigma":0.35,"conf":0.9,"n":2},{"W":0.25,"sigma":0.4,"conf":0.9,"n":28},{"W":0.5,"sigma":0.4,"conf":0.9,"n":7},{"W":1,"sigma":0.4,"conf":0.9,"n":2},{"W":0.25,"sigma":0.45,"conf":0.9,"n":36},{"W":0.5,"sigma":0.45,"conf":0.9,"n":9},{"W":1,"sigma":0.45,"conf":0.9,"n":3},{"W":0.25,"sigma":0.5,"conf":0.9,"n":44},{"W":0.5,"sigma":0.5,"conf":0.9,"n":11},{"W":1,"sigma":0.5,"conf":0.9,"n":3},{"W":0.25,"sigma":0.55,"conf":0.9,"n":53},{"W":0.5,"sigma":0.55,"conf":0.9,"n":14},{"W":1,"sigma":0.55,"conf":0.9,"n":4},{"W":0.25,"sigma":0.6,"conf":0.9,"n":63},{"W":0.5,"sigma":0.6,"conf":0.9,"n":16},{"W":1,"sigma":0.6,"conf":0.9,"n":4},{"W":0.25,"sigma":0.65,"conf":0.9,"n":74},{"W":0.5,"sigma":0.65,"conf":0.9,"n":19},{"W":1,"sigma":0.65,"conf":0.9,"n":5},{"W":0.25,"sigma":0.7,"conf":0.9,"n":85},{"W":0.5,"sigma":0.7,"conf":0.9,"n":22},{"W":1,"sigma":0.7,"conf":0.9,"n":6},{"W":0.25,"sigma":0.75,"conf":0.9,"n":98},{"W":0.5,"sigma":0.75,"conf":0.9,"n":25},{"W":1,"sigma":0.75,"conf":0.9,"n":7},{"W":0.25,"sigma":0.8,"conf":0.9,"n":111},{"W":0.5,"sigma":0.8,"conf":0.9,"n":28},{"W":1,"sigma":0.8,"conf":0.9,"n":7},{"W":0.25,"sigma":0.85,"conf":0.9,"n":126},{"W":0.5,"sigma":0.85,"conf":0.9,"n":32},{"W":1,"sigma":0.85,"conf":0.9,"n":8},{"W":0.25,"sigma":0.9,"conf":0.9,"n":141},{"W":0.5,"sigma":0.9,"conf":0.9,"n":36},{"W":1,"sigma":0.9,"conf":0.9,"n":9},{"W":0.25,"sigma":0.95,"conf":0.9,"n":157},{"W":0.5,"sigma":0.95,"conf":0.9,"n":40},{"W":1,"sigma":0.95,"conf":0.9,"n":10},{"W":0.25,"sigma":1,"conf":0.9,"n":174},{"W":0.5,"sigma":1,"conf":0.9,"n":44},{"W":1,"sigma":1,"conf":0.9,"n":11},{"W":0.25,"sigma":0.1,"conf":0.91,"n":2},{"W":0.5,"sigma":0.1,"conf":0.91,"n":1},{"W":1,"sigma":0.1,"conf":0.91,"n":1},{"W":0.25,"sigma":0.15,"conf":0.91,"n":5},{"W":0.5,"sigma":0.15,"conf":0.91,"n":2},{"W":1,"sigma":0.15,"conf":0.91,"n":1},{"W":0.25,"sigma":0.2,"conf":0.91,"n":8},{"W":0.5,"sigma":0.2,"conf":0.91,"n":2},{"W":1,"sigma":0.2,"conf":0.91,"n":1},{"W":0.25,"sigma":0.25,"conf":0.91,"n":12},{"W":0.5,"sigma":0.25,"conf":0.91,"n":3},{"W":1,"sigma":0.25,"conf":0.91,"n":1},{"W":0.25,"sigma":0.3,"conf":0.91,"n":17},{"W":0.5,"sigma":0.3,"conf":0.91,"n":5},{"W":1,"sigma":0.3,"conf":0.91,"n":2},{"W":0.25,"sigma":0.35,"conf":0.91,"n":23},{"W":0.5,"sigma":0.35,"conf":0.91,"n":6},{"W":1,"sigma":0.35,"conf":0.91,"n":2},{"W":0.25,"sigma":0.4,"conf":0.91,"n":30},{"W":0.5,"sigma":0.4,"conf":0.91,"n":8},{"W":1,"sigma":0.4,"conf":0.91,"n":2},{"W":0.25,"sigma":0.45,"conf":0.91,"n":38},{"W":0.5,"sigma":0.45,"conf":0.91,"n":10},{"W":1,"sigma":0.45,"conf":0.91,"n":3},{"W":0.25,"sigma":0.5,"conf":0.91,"n":46},{"W":0.5,"sigma":0.5,"conf":0.91,"n":12},{"W":1,"sigma":0.5,"conf":0.91,"n":3},{"W":0.25,"sigma":0.55,"conf":0.91,"n":56},{"W":0.5,"sigma":0.55,"conf":0.91,"n":14},{"W":1,"sigma":0.55,"conf":0.91,"n":4},{"W":0.25,"sigma":0.6,"conf":0.91,"n":67},{"W":0.5,"sigma":0.6,"conf":0.91,"n":17},{"W":1,"sigma":0.6,"conf":0.91,"n":5},{"W":0.25,"sigma":0.65,"conf":0.91,"n":78},{"W":0.5,"sigma":0.65,"conf":0.91,"n":20},{"W":1,"sigma":0.65,"conf":0.91,"n":5},{"W":0.25,"sigma":0.7,"conf":0.91,"n":91},{"W":0.5,"sigma":0.7,"conf":0.91,"n":23},{"W":1,"sigma":0.7,"conf":0.91,"n":6},{"W":0.25,"sigma":0.75,"conf":0.91,"n":104},{"W":0.5,"sigma":0.75,"conf":0.91,"n":26},{"W":1,"sigma":0.75,"conf":0.91,"n":7},{"W":0.25,"sigma":0.8,"conf":0.91,"n":118},{"W":0.5,"sigma":0.8,"conf":0.91,"n":30},{"W":1,"sigma":0.8,"conf":0.91,"n":8},{"W":0.25,"sigma":0.85,"conf":0.91,"n":133},{"W":0.5,"sigma":0.85,"conf":0.91,"n":34},{"W":1,"sigma":0.85,"conf":0.91,"n":9},{"W":0.25,"sigma":0.9,"conf":0.91,"n":150},{"W":0.5,"sigma":0.9,"conf":0.91,"n":38},{"W":1,"sigma":0.9,"conf":0.91,"n":10},{"W":0.25,"sigma":0.95,"conf":0.91,"n":167},{"W":0.5,"sigma":0.95,"conf":0.91,"n":42},{"W":1,"sigma":0.95,"conf":0.91,"n":11},{"W":0.25,"sigma":1,"conf":0.91,"n":184},{"W":0.5,"sigma":1,"conf":0.91,"n":46},{"W":1,"sigma":1,"conf":0.91,"n":12},{"W":0.25,"sigma":0.1,"conf":0.92,"n":2},{"W":0.5,"sigma":0.1,"conf":0.92,"n":1},{"W":1,"sigma":0.1,"conf":0.92,"n":1},{"W":0.25,"sigma":0.15,"conf":0.92,"n":5},{"W":0.5,"sigma":0.15,"conf":0.92,"n":2},{"W":1,"sigma":0.15,"conf":0.92,"n":1},{"W":0.25,"sigma":0.2,"conf":0.92,"n":8},{"W":0.5,"sigma":0.2,"conf":0.92,"n":2},{"W":1,"sigma":0.2,"conf":0.92,"n":1},{"W":0.25,"sigma":0.25,"conf":0.92,"n":13},{"W":0.5,"sigma":0.25,"conf":0.92,"n":4},{"W":1,"sigma":0.25,"conf":0.92,"n":1},{"W":0.25,"sigma":0.3,"conf":0.92,"n":18},{"W":0.5,"sigma":0.3,"conf":0.92,"n":5},{"W":1,"sigma":0.3,"conf":0.92,"n":2},{"W":0.25,"sigma":0.35,"conf":0.92,"n":25},{"W":0.5,"sigma":0.35,"conf":0.92,"n":7},{"W":1,"sigma":0.35,"conf":0.92,"n":2},{"W":0.25,"sigma":0.4,"conf":0.92,"n":32},{"W":0.5,"sigma":0.4,"conf":0.92,"n":8},{"W":1,"sigma":0.4,"conf":0.92,"n":2},{"W":0.25,"sigma":0.45,"conf":0.92,"n":40},{"W":0.5,"sigma":0.45,"conf":0.92,"n":10},{"W":1,"sigma":0.45,"conf":0.92,"n":3},{"W":0.25,"sigma":0.5,"conf":0.92,"n":50},{"W":0.5,"sigma":0.5,"conf":0.92,"n":13},{"W":1,"sigma":0.5,"conf":0.92,"n":4},{"W":0.25,"sigma":0.55,"conf":0.92,"n":60},{"W":0.5,"sigma":0.55,"conf":0.92,"n":15},{"W":1,"sigma":0.55,"conf":0.92,"n":4},{"W":0.25,"sigma":0.6,"conf":0.92,"n":71},{"W":0.5,"sigma":0.6,"conf":0.92,"n":18},{"W":1,"sigma":0.6,"conf":0.92,"n":5},{"W":0.25,"sigma":0.65,"conf":0.92,"n":83},{"W":0.5,"sigma":0.65,"conf":0.92,"n":21},{"W":1,"sigma":0.65,"conf":0.92,"n":6},{"W":0.25,"sigma":0.7,"conf":0.92,"n":97},{"W":0.5,"sigma":0.7,"conf":0.92,"n":25},{"W":1,"sigma":0.7,"conf":0.92,"n":7},{"W":0.25,"sigma":0.75,"conf":0.92,"n":111},{"W":0.5,"sigma":0.75,"conf":0.92,"n":28},{"W":1,"sigma":0.75,"conf":0.92,"n":7},{"W":0.25,"sigma":0.8,"conf":0.92,"n":126},{"W":0.5,"sigma":0.8,"conf":0.92,"n":32},{"W":1,"sigma":0.8,"conf":0.92,"n":8},{"W":0.25,"sigma":0.85,"conf":0.92,"n":142},{"W":0.5,"sigma":0.85,"conf":0.92,"n":36},{"W":1,"sigma":0.85,"conf":0.92,"n":9},{"W":0.25,"sigma":0.9,"conf":0.92,"n":159},{"W":0.5,"sigma":0.9,"conf":0.92,"n":40},{"W":1,"sigma":0.9,"conf":0.92,"n":10},{"W":0.25,"sigma":0.95,"conf":0.92,"n":178},{"W":0.5,"sigma":0.95,"conf":0.92,"n":45},{"W":1,"sigma":0.95,"conf":0.92,"n":12},{"W":0.25,"sigma":1,"conf":0.92,"n":197},{"W":0.5,"sigma":1,"conf":0.92,"n":50},{"W":1,"sigma":1,"conf":0.92,"n":13},{"W":0.25,"sigma":0.1,"conf":0.93,"n":3},{"W":0.5,"sigma":0.1,"conf":0.93,"n":1},{"W":1,"sigma":0.1,"conf":0.93,"n":1},{"W":0.25,"sigma":0.15,"conf":0.93,"n":5},{"W":0.5,"sigma":0.15,"conf":0.93,"n":2},{"W":1,"sigma":0.15,"conf":0.93,"n":1},{"W":0.25,"sigma":0.2,"conf":0.93,"n":9},{"W":0.5,"sigma":0.2,"conf":0.93,"n":3},{"W":1,"sigma":0.2,"conf":0.93,"n":1},{"W":0.25,"sigma":0.25,"conf":0.93,"n":14},{"W":0.5,"sigma":0.25,"conf":0.93,"n":4},{"W":1,"sigma":0.25,"conf":0.93,"n":1},{"W":0.25,"sigma":0.3,"conf":0.93,"n":19},{"W":0.5,"sigma":0.3,"conf":0.93,"n":5},{"W":1,"sigma":0.3,"conf":0.93,"n":2},{"W":0.25,"sigma":0.35,"conf":0.93,"n":26},{"W":0.5,"sigma":0.35,"conf":0.93,"n":7},{"W":1,"sigma":0.35,"conf":0.93,"n":2},{"W":0.25,"sigma":0.4,"conf":0.93,"n":34},{"W":0.5,"sigma":0.4,"conf":0.93,"n":9},{"W":1,"sigma":0.4,"conf":0.93,"n":3},{"W":0.25,"sigma":0.45,"conf":0.93,"n":43},{"W":0.5,"sigma":0.45,"conf":0.93,"n":11},{"W":1,"sigma":0.45,"conf":0.93,"n":3},{"W":0.25,"sigma":0.5,"conf":0.93,"n":53},{"W":0.5,"sigma":0.5,"conf":0.93,"n":14},{"W":1,"sigma":0.5,"conf":0.93,"n":4},{"W":0.25,"sigma":0.55,"conf":0.93,"n":64},{"W":0.5,"sigma":0.55,"conf":0.93,"n":16},{"W":1,"sigma":0.55,"conf":0.93,"n":4},{"W":0.25,"sigma":0.6,"conf":0.93,"n":76},{"W":0.5,"sigma":0.6,"conf":0.93,"n":19},{"W":1,"sigma":0.6,"conf":0.93,"n":5},{"W":0.25,"sigma":0.65,"conf":0.93,"n":89},{"W":0.5,"sigma":0.65,"conf":0.93,"n":23},{"W":1,"sigma":0.65,"conf":0.93,"n":6},{"W":0.25,"sigma":0.7,"conf":0.93,"n":103},{"W":0.5,"sigma":0.7,"conf":0.93,"n":26},{"W":1,"sigma":0.7,"conf":0.93,"n":7},{"W":0.25,"sigma":0.75,"conf":0.93,"n":119},{"W":0.5,"sigma":0.75,"conf":0.93,"n":30},{"W":1,"sigma":0.75,"conf":0.93,"n":8},{"W":0.25,"sigma":0.8,"conf":0.93,"n":135},{"W":0.5,"sigma":0.8,"conf":0.93,"n":34},{"W":1,"sigma":0.8,"conf":0.93,"n":9},{"W":0.25,"sigma":0.85,"conf":0.93,"n":152},{"W":0.5,"sigma":0.85,"conf":0.93,"n":38},{"W":1,"sigma":0.85,"conf":0.93,"n":10},{"W":0.25,"sigma":0.9,"conf":0.93,"n":171},{"W":0.5,"sigma":0.9,"conf":0.93,"n":43},{"W":1,"sigma":0.9,"conf":0.93,"n":11},{"W":0.25,"sigma":0.95,"conf":0.93,"n":190},{"W":0.5,"sigma":0.95,"conf":0.93,"n":48},{"W":1,"sigma":0.95,"conf":0.93,"n":12},{"W":0.25,"sigma":1,"conf":0.93,"n":211},{"W":0.5,"sigma":1,"conf":0.93,"n":53},{"W":1,"sigma":1,"conf":0.93,"n":14},{"W":0.25,"sigma":0.1,"conf":0.94,"n":3},{"W":0.5,"sigma":0.1,"conf":0.94,"n":1},{"W":1,"sigma":0.1,"conf":0.94,"n":1},{"W":0.25,"sigma":0.15,"conf":0.94,"n":6},{"W":0.5,"sigma":0.15,"conf":0.94,"n":2},{"W":1,"sigma":0.15,"conf":0.94,"n":1},{"W":0.25,"sigma":0.2,"conf":0.94,"n":10},{"W":0.5,"sigma":0.2,"conf":0.94,"n":3},{"W":1,"sigma":0.2,"conf":0.94,"n":1},{"W":0.25,"sigma":0.25,"conf":0.94,"n":15},{"W":0.5,"sigma":0.25,"conf":0.94,"n":4},{"W":1,"sigma":0.25,"conf":0.94,"n":1},{"W":0.25,"sigma":0.3,"conf":0.94,"n":21},{"W":0.5,"sigma":0.3,"conf":0.94,"n":6},{"W":1,"sigma":0.3,"conf":0.94,"n":2},{"W":0.25,"sigma":0.35,"conf":0.94,"n":28},{"W":0.5,"sigma":0.35,"conf":0.94,"n":7},{"W":1,"sigma":0.35,"conf":0.94,"n":2},{"W":0.25,"sigma":0.4,"conf":0.94,"n":37},{"W":0.5,"sigma":0.4,"conf":0.94,"n":10},{"W":1,"sigma":0.4,"conf":0.94,"n":3},{"W":0.25,"sigma":0.45,"conf":0.94,"n":46},{"W":0.5,"sigma":0.45,"conf":0.94,"n":12},{"W":1,"sigma":0.45,"conf":0.94,"n":3},{"W":0.25,"sigma":0.5,"conf":0.94,"n":57},{"W":0.5,"sigma":0.5,"conf":0.94,"n":15},{"W":1,"sigma":0.5,"conf":0.94,"n":4},{"W":0.25,"sigma":0.55,"conf":0.94,"n":69},{"W":0.5,"sigma":0.55,"conf":0.94,"n":18},{"W":1,"sigma":0.55,"conf":0.94,"n":5},{"W":0.25,"sigma":0.6,"conf":0.94,"n":82},{"W":0.5,"sigma":0.6,"conf":0.94,"n":21},{"W":1,"sigma":0.6,"conf":0.94,"n":6},{"W":0.25,"sigma":0.65,"conf":0.94,"n":96},{"W":0.5,"sigma":0.65,"conf":0.94,"n":24},{"W":1,"sigma":0.65,"conf":0.94,"n":6},{"W":0.25,"sigma":0.7,"conf":0.94,"n":111},{"W":0.5,"sigma":0.7,"conf":0.94,"n":28},{"W":1,"sigma":0.7,"conf":0.94,"n":7},{"W":0.25,"sigma":0.75,"conf":0.94,"n":128},{"W":0.5,"sigma":0.75,"conf":0.94,"n":32},{"W":1,"sigma":0.75,"conf":0.94,"n":8},{"W":0.25,"sigma":0.8,"conf":0.94,"n":145},{"W":0.5,"sigma":0.8,"conf":0.94,"n":37},{"W":1,"sigma":0.8,"conf":0.94,"n":10},{"W":0.25,"sigma":0.85,"conf":0.94,"n":164},{"W":0.5,"sigma":0.85,"conf":0.94,"n":41},{"W":1,"sigma":0.85,"conf":0.94,"n":11},{"W":0.25,"sigma":0.9,"conf":0.94,"n":184},{"W":0.5,"sigma":0.9,"conf":0.94,"n":46},{"W":1,"sigma":0.9,"conf":0.94,"n":12},{"W":0.25,"sigma":0.95,"conf":0.94,"n":205},{"W":0.5,"sigma":0.95,"conf":0.94,"n":52},{"W":1,"sigma":0.95,"conf":0.94,"n":13},{"W":0.25,"sigma":1,"conf":0.94,"n":227},{"W":0.5,"sigma":1,"conf":0.94,"n":57},{"W":1,"sigma":1,"conf":0.94,"n":15},{"W":0.25,"sigma":0.1,"conf":0.95,"n":3},{"W":0.5,"sigma":0.1,"conf":0.95,"n":1},{"W":1,"sigma":0.1,"conf":0.95,"n":1},{"W":0.25,"sigma":0.15,"conf":0.95,"n":6},{"W":0.5,"sigma":0.15,"conf":0.95,"n":2},{"W":1,"sigma":0.15,"conf":0.95,"n":1},{"W":0.25,"sigma":0.2,"conf":0.95,"n":10},{"W":0.5,"sigma":0.2,"conf":0.95,"n":3},{"W":1,"sigma":0.2,"conf":0.95,"n":1},{"W":0.25,"sigma":0.25,"conf":0.95,"n":16},{"W":0.5,"sigma":0.25,"conf":0.95,"n":4},{"W":1,"sigma":0.25,"conf":0.95,"n":1},{"W":0.25,"sigma":0.3,"conf":0.95,"n":23},{"W":0.5,"sigma":0.3,"conf":0.95,"n":6},{"W":1,"sigma":0.3,"conf":0.95,"n":2},{"W":0.25,"sigma":0.35,"conf":0.95,"n":31},{"W":0.5,"sigma":0.35,"conf":0.95,"n":8},{"W":1,"sigma":0.35,"conf":0.95,"n":2},{"W":0.25,"sigma":0.4,"conf":0.95,"n":40},{"W":0.5,"sigma":0.4,"conf":0.95,"n":10},{"W":1,"sigma":0.4,"conf":0.95,"n":3},{"W":0.25,"sigma":0.45,"conf":0.95,"n":50},{"W":0.5,"sigma":0.45,"conf":0.95,"n":13},{"W":1,"sigma":0.45,"conf":0.95,"n":4},{"W":0.25,"sigma":0.5,"conf":0.95,"n":62},{"W":0.5,"sigma":0.5,"conf":0.95,"n":16},{"W":1,"sigma":0.5,"conf":0.95,"n":4},{"W":0.25,"sigma":0.55,"conf":0.95,"n":75},{"W":0.5,"sigma":0.55,"conf":0.95,"n":19},{"W":1,"sigma":0.55,"conf":0.95,"n":5},{"W":0.25,"sigma":0.6,"conf":0.95,"n":89},{"W":0.5,"sigma":0.6,"conf":0.95,"n":23},{"W":1,"sigma":0.6,"conf":0.95,"n":6},{"W":0.25,"sigma":0.65,"conf":0.95,"n":104},{"W":0.5,"sigma":0.65,"conf":0.95,"n":26},{"W":1,"sigma":0.65,"conf":0.95,"n":7},{"W":0.25,"sigma":0.7,"conf":0.95,"n":121},{"W":0.5,"sigma":0.7,"conf":0.95,"n":31},{"W":1,"sigma":0.7,"conf":0.95,"n":8},{"W":0.25,"sigma":0.75,"conf":0.95,"n":139},{"W":0.5,"sigma":0.75,"conf":0.95,"n":35},{"W":1,"sigma":0.75,"conf":0.95,"n":9},{"W":0.25,"sigma":0.8,"conf":0.95,"n":158},{"W":0.5,"sigma":0.8,"conf":0.95,"n":40},{"W":1,"sigma":0.8,"conf":0.95,"n":10},{"W":0.25,"sigma":0.85,"conf":0.95,"n":178},{"W":0.5,"sigma":0.85,"conf":0.95,"n":45},{"W":1,"sigma":0.85,"conf":0.95,"n":12},{"W":0.25,"sigma":0.9,"conf":0.95,"n":200},{"W":0.5,"sigma":0.9,"conf":0.95,"n":50},{"W":1,"sigma":0.9,"conf":0.95,"n":13},{"W":0.25,"sigma":0.95,"conf":0.95,"n":222},{"W":0.5,"sigma":0.95,"conf":0.95,"n":56},{"W":1,"sigma":0.95,"conf":0.95,"n":14},{"W":0.25,"sigma":1,"conf":0.95,"n":246},{"W":0.5,"sigma":1,"conf":0.95,"n":62},{"W":1,"sigma":1,"conf":0.95,"n":16},{"W":0.25,"sigma":0.1,"conf":0.96,"n":3},{"W":0.5,"sigma":0.1,"conf":0.96,"n":1},{"W":1,"sigma":0.1,"conf":0.96,"n":1},{"W":0.25,"sigma":0.15,"conf":0.96,"n":7},{"W":0.5,"sigma":0.15,"conf":0.96,"n":2},{"W":1,"sigma":0.15,"conf":0.96,"n":1},{"W":0.25,"sigma":0.2,"conf":0.96,"n":11},{"W":0.5,"sigma":0.2,"conf":0.96,"n":3},{"W":1,"sigma":0.2,"conf":0.96,"n":1},{"W":0.25,"sigma":0.25,"conf":0.96,"n":17},{"W":0.5,"sigma":0.25,"conf":0.96,"n":5},{"W":1,"sigma":0.25,"conf":0.96,"n":2},{"W":0.25,"sigma":0.3,"conf":0.96,"n":25},{"W":0.5,"sigma":0.3,"conf":0.96,"n":7},{"W":1,"sigma":0.3,"conf":0.96,"n":2},{"W":0.25,"sigma":0.35,"conf":0.96,"n":34},{"W":0.5,"sigma":0.35,"conf":0.96,"n":9},{"W":1,"sigma":0.35,"conf":0.96,"n":3},{"W":0.25,"sigma":0.4,"conf":0.96,"n":44},{"W":0.5,"sigma":0.4,"conf":0.96,"n":11},{"W":1,"sigma":0.4,"conf":0.96,"n":3},{"W":0.25,"sigma":0.45,"conf":0.96,"n":55},{"W":0.5,"sigma":0.45,"conf":0.96,"n":14},{"W":1,"sigma":0.45,"conf":0.96,"n":4},{"W":0.25,"sigma":0.5,"conf":0.96,"n":68},{"W":0.5,"sigma":0.5,"conf":0.96,"n":17},{"W":1,"sigma":0.5,"conf":0.96,"n":5},{"W":0.25,"sigma":0.55,"conf":0.96,"n":82},{"W":0.5,"sigma":0.55,"conf":0.96,"n":21},{"W":1,"sigma":0.55,"conf":0.96,"n":6},{"W":0.25,"sigma":0.6,"conf":0.96,"n":98},{"W":0.5,"sigma":0.6,"conf":0.96,"n":25},{"W":1,"sigma":0.6,"conf":0.96,"n":7},{"W":0.25,"sigma":0.65,"conf":0.96,"n":115},{"W":0.5,"sigma":0.65,"conf":0.96,"n":29},{"W":1,"sigma":0.65,"conf":0.96,"n":8},{"W":0.25,"sigma":0.7,"conf":0.96,"n":133},{"W":0.5,"sigma":0.7,"conf":0.96,"n":34},{"W":1,"sigma":0.7,"conf":0.96,"n":9},{"W":0.25,"sigma":0.75,"conf":0.96,"n":152},{"W":0.5,"sigma":0.75,"conf":0.96,"n":38},{"W":1,"sigma":0.75,"conf":0.96,"n":10},{"W":0.25,"sigma":0.8,"conf":0.96,"n":173},{"W":0.5,"sigma":0.8,"conf":0.96,"n":44},{"W":1,"sigma":0.8,"conf":0.96,"n":11},{"W":0.25,"sigma":0.85,"conf":0.96,"n":196},{"W":0.5,"sigma":0.85,"conf":0.96,"n":49},{"W":1,"sigma":0.85,"conf":0.96,"n":13},{"W":0.25,"sigma":0.9,"conf":0.96,"n":219},{"W":0.5,"sigma":0.9,"conf":0.96,"n":55},{"W":1,"sigma":0.9,"conf":0.96,"n":14},{"W":0.25,"sigma":0.95,"conf":0.96,"n":244},{"W":0.5,"sigma":0.95,"conf":0.96,"n":61},{"W":1,"sigma":0.95,"conf":0.96,"n":16},{"W":0.25,"sigma":1,"conf":0.96,"n":270},{"W":0.5,"sigma":1,"conf":0.96,"n":68},{"W":1,"sigma":1,"conf":0.96,"n":17},{"W":0.25,"sigma":0.1,"conf":0.97,"n":4},{"W":0.5,"sigma":0.1,"conf":0.97,"n":1},{"W":1,"sigma":0.1,"conf":0.97,"n":1},{"W":0.25,"sigma":0.15,"conf":0.97,"n":7},{"W":0.5,"sigma":0.15,"conf":0.97,"n":2},{"W":1,"sigma":0.15,"conf":0.97,"n":1},{"W":0.25,"sigma":0.2,"conf":0.97,"n":13},{"W":0.5,"sigma":0.2,"conf":0.97,"n":4},{"W":1,"sigma":0.2,"conf":0.97,"n":1},{"W":0.25,"sigma":0.25,"conf":0.97,"n":19},{"W":0.5,"sigma":0.25,"conf":0.97,"n":5},{"W":1,"sigma":0.25,"conf":0.97,"n":2},{"W":0.25,"sigma":0.3,"conf":0.97,"n":28},{"W":0.5,"sigma":0.3,"conf":0.97,"n":7},{"W":1,"sigma":0.3,"conf":0.97,"n":2},{"W":0.25,"sigma":0.35,"conf":0.97,"n":37},{"W":0.5,"sigma":0.35,"conf":0.97,"n":10},{"W":1,"sigma":0.35,"conf":0.97,"n":3},{"W":0.25,"sigma":0.4,"conf":0.97,"n":49},{"W":0.5,"sigma":0.4,"conf":0.97,"n":13},{"W":1,"sigma":0.4,"conf":0.97,"n":4},{"W":0.25,"sigma":0.45,"conf":0.97,"n":62},{"W":0.5,"sigma":0.45,"conf":0.97,"n":16},{"W":1,"sigma":0.45,"conf":0.97,"n":4},{"W":0.25,"sigma":0.5,"conf":0.97,"n":76},{"W":0.5,"sigma":0.5,"conf":0.97,"n":19},{"W":1,"sigma":0.5,"conf":0.97,"n":5},{"W":0.25,"sigma":0.55,"conf":0.97,"n":92},{"W":0.5,"sigma":0.55,"conf":0.97,"n":23},{"W":1,"sigma":0.55,"conf":0.97,"n":6},{"W":0.25,"sigma":0.6,"conf":0.97,"n":109},{"W":0.5,"sigma":0.6,"conf":0.97,"n":28},{"W":1,"sigma":0.6,"conf":0.97,"n":7},{"W":0.25,"sigma":0.65,"conf":0.97,"n":128},{"W":0.5,"sigma":0.65,"conf":0.97,"n":32},{"W":1,"sigma":0.65,"conf":0.97,"n":8},{"W":0.25,"sigma":0.7,"conf":0.97,"n":148},{"W":0.5,"sigma":0.7,"conf":0.97,"n":37},{"W":1,"sigma":0.7,"conf":0.97,"n":10},{"W":0.25,"sigma":0.75,"conf":0.97,"n":170},{"W":0.5,"sigma":0.75,"conf":0.97,"n":43},{"W":1,"sigma":0.75,"conf":0.97,"n":11},{"W":0.25,"sigma":0.8,"conf":0.97,"n":193},{"W":0.5,"sigma":0.8,"conf":0.97,"n":49},{"W":1,"sigma":0.8,"conf":0.97,"n":13},{"W":0.25,"sigma":0.85,"conf":0.97,"n":218},{"W":0.5,"sigma":0.85,"conf":0.97,"n":55},{"W":1,"sigma":0.85,"conf":0.97,"n":14},{"W":0.25,"sigma":0.9,"conf":0.97,"n":245},{"W":0.5,"sigma":0.9,"conf":0.97,"n":62},{"W":1,"sigma":0.9,"conf":0.97,"n":16},{"W":0.25,"sigma":0.95,"conf":0.97,"n":273},{"W":0.5,"sigma":0.95,"conf":0.97,"n":69},{"W":1,"sigma":0.95,"conf":0.97,"n":18},{"W":0.25,"sigma":1,"conf":0.97,"n":302},{"W":0.5,"sigma":1,"conf":0.97,"n":76},{"W":1,"sigma":1,"conf":0.97,"n":19},{"W":0.25,"sigma":0.1,"conf":0.98,"n":4},{"W":0.5,"sigma":0.1,"conf":0.98,"n":1},{"W":1,"sigma":0.1,"conf":0.98,"n":1},{"W":0.25,"sigma":0.15,"conf":0.98,"n":8},{"W":0.5,"sigma":0.15,"conf":0.98,"n":2},{"W":1,"sigma":0.15,"conf":0.98,"n":1},{"W":0.25,"sigma":0.2,"conf":0.98,"n":14},{"W":0.5,"sigma":0.2,"conf":0.98,"n":4},{"W":1,"sigma":0.2,"conf":0.98,"n":1},{"W":0.25,"sigma":0.25,"conf":0.98,"n":22},{"W":0.5,"sigma":0.25,"conf":0.98,"n":6},{"W":1,"sigma":0.25,"conf":0.98,"n":2},{"W":0.25,"sigma":0.3,"conf":0.98,"n":32},{"W":0.5,"sigma":0.3,"conf":0.98,"n":8},{"W":1,"sigma":0.3,"conf":0.98,"n":2},{"W":0.25,"sigma":0.35,"conf":0.98,"n":43},{"W":0.5,"sigma":0.35,"conf":0.98,"n":11},{"W":1,"sigma":0.35,"conf":0.98,"n":3},{"W":0.25,"sigma":0.4,"conf":0.98,"n":56},{"W":0.5,"sigma":0.4,"conf":0.98,"n":14},{"W":1,"sigma":0.4,"conf":0.98,"n":4},{"W":0.25,"sigma":0.45,"conf":0.98,"n":71},{"W":0.5,"sigma":0.45,"conf":0.98,"n":18},{"W":1,"sigma":0.45,"conf":0.98,"n":5},{"W":0.25,"sigma":0.5,"conf":0.98,"n":87},{"W":0.5,"sigma":0.5,"conf":0.98,"n":22},{"W":1,"sigma":0.5,"conf":0.98,"n":6},{"W":0.25,"sigma":0.55,"conf":0.98,"n":105},{"W":0.5,"sigma":0.55,"conf":0.98,"n":27},{"W":1,"sigma":0.55,"conf":0.98,"n":7},{"W":0.25,"sigma":0.6,"conf":0.98,"n":125},{"W":0.5,"sigma":0.6,"conf":0.98,"n":32},{"W":1,"sigma":0.6,"conf":0.98,"n":8},{"W":0.25,"sigma":0.65,"conf":0.98,"n":147},{"W":0.5,"sigma":0.65,"conf":0.98,"n":37},{"W":1,"sigma":0.65,"conf":0.98,"n":10},{"W":0.25,"sigma":0.7,"conf":0.98,"n":170},{"W":0.5,"sigma":0.7,"conf":0.98,"n":43},{"W":1,"sigma":0.7,"conf":0.98,"n":11},{"W":0.25,"sigma":0.75,"conf":0.98,"n":195},{"W":0.5,"sigma":0.75,"conf":0.98,"n":49},{"W":1,"sigma":0.75,"conf":0.98,"n":13},{"W":0.25,"sigma":0.8,"conf":0.98,"n":222},{"W":0.5,"sigma":0.8,"conf":0.98,"n":56},{"W":1,"sigma":0.8,"conf":0.98,"n":14},{"W":0.25,"sigma":0.85,"conf":0.98,"n":251},{"W":0.5,"sigma":0.85,"conf":0.98,"n":63},{"W":1,"sigma":0.85,"conf":0.98,"n":16},{"W":0.25,"sigma":0.9,"conf":0.98,"n":281},{"W":0.5,"sigma":0.9,"conf":0.98,"n":71},{"W":1,"sigma":0.9,"conf":0.98,"n":18},{"W":0.25,"sigma":0.95,"conf":0.98,"n":313},{"W":0.5,"sigma":0.95,"conf":0.98,"n":79},{"W":1,"sigma":0.95,"conf":0.98,"n":20},{"W":0.25,"sigma":1,"conf":0.98,"n":347},{"W":0.5,"sigma":1,"conf":0.98,"n":87},{"W":1,"sigma":1,"conf":0.98,"n":22},{"W":0.25,"sigma":0.1,"conf":0.99,"n":5},{"W":0.5,"sigma":0.1,"conf":0.99,"n":2},{"W":1,"sigma":0.1,"conf":0.99,"n":1},{"W":0.25,"sigma":0.15,"conf":0.99,"n":10},{"W":0.5,"sigma":0.15,"conf":0.99,"n":3},{"W":1,"sigma":0.15,"conf":0.99,"n":1},{"W":0.25,"sigma":0.2,"conf":0.99,"n":17},{"W":0.5,"sigma":0.2,"conf":0.99,"n":5},{"W":1,"sigma":0.2,"conf":0.99,"n":2},{"W":0.25,"sigma":0.25,"conf":0.99,"n":27},{"W":0.5,"sigma":0.25,"conf":0.99,"n":7},{"W":1,"sigma":0.25,"conf":0.99,"n":2},{"W":0.25,"sigma":0.3,"conf":0.99,"n":39},{"W":0.5,"sigma":0.3,"conf":0.99,"n":10},{"W":1,"sigma":0.3,"conf":0.99,"n":3},{"W":0.25,"sigma":0.35,"conf":0.99,"n":53},{"W":0.5,"sigma":0.35,"conf":0.99,"n":14},{"W":1,"sigma":0.35,"conf":0.99,"n":4},{"W":0.25,"sigma":0.4,"conf":0.99,"n":68},{"W":0.5,"sigma":0.4,"conf":0.99,"n":17},{"W":1,"sigma":0.4,"conf":0.99,"n":5},{"W":0.25,"sigma":0.45,"conf":0.99,"n":86},{"W":0.5,"sigma":0.45,"conf":0.99,"n":22},{"W":1,"sigma":0.45,"conf":0.99,"n":6},{"W":0.25,"sigma":0.5,"conf":0.99,"n":107},{"W":0.5,"sigma":0.5,"conf":0.99,"n":27},{"W":1,"sigma":0.5,"conf":0.99,"n":7},{"W":0.25,"sigma":0.55,"conf":0.99,"n":129},{"W":0.5,"sigma":0.55,"conf":0.99,"n":33},{"W":1,"sigma":0.55,"conf":0.99,"n":9},{"W":0.25,"sigma":0.6,"conf":0.99,"n":153},{"W":0.5,"sigma":0.6,"conf":0.99,"n":39},{"W":1,"sigma":0.6,"conf":0.99,"n":10},{"W":0.25,"sigma":0.65,"conf":0.99,"n":180},{"W":0.5,"sigma":0.65,"conf":0.99,"n":45},{"W":1,"sigma":0.65,"conf":0.99,"n":12},{"W":0.25,"sigma":0.7,"conf":0.99,"n":209},{"W":0.5,"sigma":0.7,"conf":0.99,"n":53},{"W":1,"sigma":0.7,"conf":0.99,"n":14},{"W":0.25,"sigma":0.75,"conf":0.99,"n":239},{"W":0.5,"sigma":0.75,"conf":0.99,"n":60},{"W":1,"sigma":0.75,"conf":0.99,"n":15},{"W":0.25,"sigma":0.8,"conf":0.99,"n":272},{"W":0.5,"sigma":0.8,"conf":0.99,"n":68},{"W":1,"sigma":0.8,"conf":0.99,"n":17},{"W":0.25,"sigma":0.85,"conf":0.99,"n":307},{"W":0.5,"sigma":0.85,"conf":0.99,"n":77},{"W":1,"sigma":0.85,"conf":0.99,"n":20},{"W":0.25,"sigma":0.9,"conf":0.99,"n":344},{"W":0.5,"sigma":0.9,"conf":0.99,"n":86},{"W":1,"sigma":0.9,"conf":0.99,"n":22},{"W":0.25,"sigma":0.95,"conf":0.99,"n":384},{"W":0.5,"sigma":0.95,"conf":0.99,"n":96},{"W":1,"sigma":0.95,"conf":0.99,"n":24},{"W":0.25,"sigma":1,"conf":0.99,"n":425},{"W":0.5,"sigma":1,"conf":0.99,"n":107},{"W":1,"sigma":1,"conf":0.99,"n":27}]};
+
+/* PURE START */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const range = n => Array.from({length:n}, (_, i) => i);
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const sdev = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) * (v - m), 0) / (a.length - 1)); };
+const SQ2PI = Math.sqrt(2 * Math.PI);
+const dnorm = v => Math.exp(-v * v / 2) / SQ2PI;
+function erf(x){ const sg = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x);
+  return sg * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); }
+const pnorm = v => 0.5 * (1 + erf(v / Math.SQRT2));
+function lcgRun(seed){ const xs = [], us = []; let x = seed;
+  for (let i = 0; i < 25; i++){ const bx = 171 * x, q = Math.floor(bx / 30269), r = bx - q * 30269; xs.push({prev:x, bx, q, r}); us.push(r / 30269); x = r; }
+  return {xs, us}; }
+function lvSolve(p){ const dt = 0.01, out = {t:[], x:[], y:[]}; let x = 1, y = 2;
+  const f = (x, y) => [p.alpha * x - p.beta * x * y, p.delta * p.beta * x * y - p.gamma * y];
+  for (let i = 0; i <= 5000; i++){
+    if (i % 50 === 0){ out.t.push(+(i * dt).toFixed(2)); out.x.push(x); out.y.push(y); }
+    const k1 = f(x, y), k2 = f(x + dt / 2 * k1[0], y + dt / 2 * k1[1]), k3 = f(x + dt / 2 * k2[0], y + dt / 2 * k2[1]), k4 = f(x + dt * k3[0], y + dt * k3[1]);
+    x += dt / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); y += dt / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]); }
+  return out; }
+function stackDots(vals, L, W, Y, gap = 11, step = 12){ const out = [];
+  vals.forEach(v => { const x = L + v * W; const occ = out.filter(p => Math.abs(p.x - x) < gap).map(p => p.lev); let lev = 0; while (occ.includes(lev)) lev++; out.push({x, lev, y:Y - 8 - lev * step}); });
+  return out; }
+/* PURE END */
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const seg = (t, a, b) => REDUCED ? 1 : ease(clamp((t - a) / (b - a)));
+const n1 = v => (+v).toFixed(1);
+const fmt = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const T = (x, y, s, cls, extra = '') => `<text class="${cls}" x="${n1(x)}" y="${n1(y)}" ${extra}>${s}</text>`;
+const code = (src, out) => `<pre class="code">${esc(src)}${out ? '\n<span class="out">' + esc(out.split('\n').map(l => '## ' + l).join('\n')) + '</span>' : ''}</pre>`;
+const legendFor = list => list.map(([tok, name]) => `<span><i style="background:var(--${tok})"></i>${name}</span>`).join('');
+const pressTabs = (id, attr, val) => document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val))));
+function line(x1, y1, x2, y2, style){ return `<line x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}" style="${style}"/>`; }
+function poly(pts, style){ return pts.length > 1 ? `<polyline points="${pts.map(p => n1(p[0]) + ',' + n1(p[1])).join(' ')}" style="fill:none; ${style}"/>` : ''; }
+function box(x, y, w, h, label, on, cls = 'cm', op = 1){
+  return `<g opacity="${(+op).toFixed(3)}"><rect x="${n1(x)}" y="${n1(y)}" width="${w}" height="${h}" rx="6" style="fill:${on ? 'var(--acc)' : 'var(--grid)'}; transition:fill .2s"/>` +
+    `<text class="${cls}" x="${n1(x + w / 2)}" y="${n1(y + h / 2 + 5)}" text-anchor="middle" style="fill:${on ? 'var(--onink)' : 'var(--ink)'}">${label}</text></g>`; }
+const pct = v => String(parseFloat(v.toFixed(2)));
+
+/* ---------- step 1: a random number generator from a formula ---------- */
+const LCG = {seed:27218, run:lcgRun(27218)};
+function drawLCG(t){ let s = ''; const R = LCG.run, prog = REDUCED ? 1 : clamp(t / .95), kk = 25 * Math.pow(prog, 1.7);
+  const i = Math.min(25, Math.floor(kk) + 1), local = REDUCED ? 1 : clamp(kk - (i - 1)), st = R.xs[i - 1];
+  s += T(30, 34, 'Seed x₀ = ' + LCG.seed, 'lab') + T(570, 34, 'Number ' + i + ' of 25', 'labm', 'text-anchor="end"');
+  s += `<rect class="frame" x="30" y="50" width="540" height="196" rx="8"/>`;
+  const rows = [['x before', String(st.prev)], ['171 × x', '171 × ' + st.prev + ' = ' + st.bx],
+    ['x %% 30269 (remainder)', st.bx + ' − ' + st.q + ' × 30269 = ' + st.r], ['u = x / 30269', st.r + ' / 30269 = ' + (st.r / 30269).toFixed(4)]];
+  rows.forEach((r, j) => { const y = 90 + j * 44; s += T(48, y, r[0], 'labm') + T(552, y, r[1], 'calc', `text-anchor="end"${j === 3 ? ' style="fill:var(--acc)"' : ''}`);
+    if (j < 3) s += line(48, y + 18, 552, y + 18, 'stroke:var(--grid)'); });
+  const L = 50, Y0 = 322;
+  s += line(L, Y0, 550, Y0, 'stroke:var(--ink); stroke-width:1.5');
+  [0, .2, .4, .6, .8, 1].forEach(v => { const x = L + v * 500; s += line(x, Y0, x, Y0 + 7, 'stroke:var(--ink)') + T(x, Y0 + 24, v === 0 || v === 1 ? String(v) : v.toFixed(1), 'tick', 'text-anchor="middle"'); });
+  const pts = stackDots(R.us.slice(0, i), L, 500, Y0);
+  pts.forEach((p, j) => { const cur = j === i - 1, k = cur ? (REDUCED ? 1 : ease(clamp(local / .55))) : 1;
+    s += `<circle cx="${n1(p.x)}" cy="${n1(lerp(252, p.y, k))}" r="6" style="fill:var(--${cur ? 'acc' : 'tb'}); stroke:var(--surface); stroke-width:1.2"/>`; });
+  const cnt = [0, 0, 0, 0, 0]; for (let j = 0; j < i; j++) if (j < i - 1 || local > .55 || REDUCED) cnt[Math.min(4, Math.floor(R.us[j] * 5))]++;
+  const mx = Math.max(7, ...cnt), sc = 118 / mx, base = 528;
+  s += T(L, 386, 'How many numbers fall in each fifth of the line', 'labm');
+  cnt.forEach((c, b) => { const x = L + b * 100 + 10, h = c * sc;
+    s += `<rect x="${x}" y="${n1(base - h)}" width="80" height="${n1(h)}" rx="3" style="fill:var(--tb)"/>` + T(x + 40, base - h - 6, c, 'labm', 'text-anchor="middle"') +
+      T(x + 40, base + 20, (b / 5).toFixed(1) + '–' + ((b + 1) / 5).toFixed(1), 'tiny', 'text-anchor="middle"'); });
+  s += line(L, base, 550, base, 'stroke:var(--rule)');
+  return s; }
+
+/* ---------- step 2: runif() and set.seed() ---------- */
+const SEED = {a:range(25).map(() => Math.random())};
+function drawSeed(t){ let s = ''; const L = 50, W = 500;
+  const rows = [{y:150, lab:'runif(25) with no seed', sub:'different numbers on every run', vals:SEED.a, tok:'tb', a:0, b:.3},
+    {y:312, lab:'set.seed(217), then runif(25)', sub:'0.418  0.147  0.258  0.834  0.060  …', vals:D.u_seed, tok:'acc', a:.3, b:.6},
+    {y:474, lab:'set.seed(217), then runif(25) again', sub:'0.418  0.147  0.258  0.834  0.060  …', vals:D.u_seed, tok:'acc', a:.6, b:.85}];
+  const kc = seg(t, .85, 1);
+  if (kc > 0){ const pb = stackDots(D.u_seed, L, W, 312), pc = stackDots(D.u_seed, L, W, 474);
+    pb.forEach((p, j) => { s += line(p.x, 312 + 2, pc[j].x, lerp(314, pc[j].y, kc), 'stroke:var(--acc); stroke-dasharray:3 4; opacity:.45'); }); }
+  rows.forEach(r => { s += T(L, r.y - 92, r.lab, 'lab halo') + T(L, r.y - 72, r.sub, 'labm halo');
+    s += line(L, r.y, L + W, r.y, 'stroke:var(--ink); stroke-width:1.5');
+    [0, .5, 1].forEach(v => { s += line(L + v * W, r.y, L + v * W, r.y + 7, 'stroke:var(--ink)') + T(L + v * W, r.y + 24, String(v), 'tick', 'text-anchor="middle"'); });
+    stackDots(r.vals, L, W, r.y).forEach((p, j) => { const a = r.a + j * (r.b - r.a) / 30, k = seg(t, a, a + .08); if (k <= 0) return;
+      s += `<circle cx="${n1(p.x)}" cy="${n1(lerp(p.y - 30, p.y, k))}" r="6" style="fill:var(--${r.tok}); stroke:var(--surface); stroke-width:1.2" opacity="${k.toFixed(2)}"/>`; }); });
+  return s; }
+
+/* ---------- step 3: binomial ---------- */
+const BIN = {mode:'d', touched:false, sim:null, simStart:-1e9};
+const BX = k => 70 + (k + .5) * 490 / 13, BY = p => 470 - p / .25 * 290;
+const HEADS = D.coin.reduce((a, b) => a + b, 0);
+function drawBinom(t, now){ let s = '';
+  D.coin.forEach((c, i) => { const k = seg(t, .02 + i * .022, .07 + i * .022); if (k <= 0) return; const x = 52 + i * 45;
+    s += `<g transform="translate(${x} 62) scale(${Math.max(.02, k).toFixed(3)} 1)"><circle r="18" style="${c ? 'fill:var(--ta)' : 'fill:var(--surface); stroke:var(--muted); stroke-width:1.5'}"/>` +
+      `<text class="chipt" y="5.5" text-anchor="middle" style="fill:${c ? 'var(--on-ta)' : 'var(--muted)'}">${c ? 'H' : 'T'}</text></g>`; });
+  const kc = seg(t, .3, .36); if (kc > 0) s += T(300, 112, `rbinom() gave ${HEADS} heads in 12 flips`, 'labm', `text-anchor="middle" opacity="${kc.toFixed(2)}"`);
+  [0, .05, .1, .15, .2, .25].forEach(v => { s += line(70, BY(v), 560, BY(v), 'stroke:var(--grid)') + T(62, BY(v) + 5, v === 0 ? '0' : v.toFixed(2), 'tick', 'text-anchor="end"'); });
+  s += T(18, 325, 'Probability', 'lab', 'transform="rotate(-90 18 325)" text-anchor="middle"') + T(315, 528, 'Number of heads in 12 flips', 'lab', 'text-anchor="middle"');
+  const kb = seg(t, .34, .56), kh = BIN.touched ? 1 : seg(t, .62, .78), m = BIN.mode;
+  D.binom.d.forEach((p, k) => { const h = (BY(0) - BY(p)) * kb; let tok = 'tb';
+    if (kh > 0){ if (m === 'd' && k === 5) tok = 'acc'; if (m === 'p' && k <= 5) tok = 'acc2'; if (m === 'q' && k <= 6) tok = k === 6 ? 'acc' : 'acc2'; }
+    s += `<rect x="${n1(BX(k) - 14)}" y="${n1(BY(0) - h)}" width="28" height="${n1(h)}" rx="2" style="fill:var(--${tok})"/>` + T(BX(k), 492, k, 'tick', 'text-anchor="middle"'); });
+  if (kh > 0){ const o = `opacity="${kh.toFixed(2)}"`;
+    if (m === 'd') s += T(BX(5), BY(D.binom.d[5]) - 10, 'dbinom(5) = 0.193', 'lab halo', `text-anchor="middle" style="fill:var(--acc)" ${o}`);
+    if (m === 'p') s += T(78, 204, 'pbinom(5) = 0.387', 'lab halo', `style="fill:var(--acc2)" ${o}`) + T(78, 224, 'the bars for 0 to 5 heads added up', 'labm halo', o);
+    if (m === 'q') s += T(78, 204, 'qbinom(0.6) = 6', 'lab halo', `style="fill:var(--acc)" ${o}`) + T(78, 224, 'up to 5 heads adds to 0.387', 'labm halo', o) + T(78, 242, 'up to 6 heads adds to 0.613, past 0.6', 'labm halo', o);
+    if (m === 'r'){ s += T(BX(HEADS), BY(D.binom.d[HEADS]) - 10, 'the 12 flips above', 'labm halo', `text-anchor="middle" ${o}`);
+      if (BIN.sim){ const nm = Math.max(1, Math.round(500 * (REDUCED ? 1 : clamp((now - BIN.simStart) / 1500)))), c = Array(13).fill(0);
+        for (let i = 0; i < nm; i++) c[BIN.sim[i]]++;
+        c.forEach((v, k) => { if (v) s += `<circle cx="${n1(BX(k))}" cy="${n1(BY(v / nm))}" r="5.5" style="fill:var(--td); stroke:var(--surface); stroke-width:1.2"/>`; });
+        s += T(78, 204, `share of ${nm} experiments run in your browser`, 'labm halo', `style="fill:var(--td)"`); }
+      else s += T(78, 204, 'Press Run 500 experiments', 'labm halo', o); } }
+  return s; }
+const BIN_INFO = {
+  r:{code:'rbinom(n = 12, size = 1, prob = 0.5)', out:'[1] ' + D.coin.join(' '), cap:'r makes random numbers. Each value is one flip (size = 1), so 1 is heads and 0 is tails. The button repeats the 12 flips 500 times in your browser and plots the share of experiments that gave each number of heads.'},
+  d:{code:'dbinom(x = 5, size = 12, prob = 0.5)', out:D.P.dbinom5, cap:'d gives the probability of exactly 5 heads, the height of one bar.'},
+  p:{code:'pbinom(q = 5, size = 12, prob = 0.5, lower.tail = TRUE)', out:D.P.pbinom5, cap:'p gives the probability of 5 heads or fewer, the bars from 0 to 5 added up.'},
+  q:{code:'qbinom(p = 0.6, size = 12, prob = 0.5, lower.tail = TRUE)', out:D.P.qbinom6, cap:'q works backwards from a probability. It gives the smallest number of heads whose running total reaches 0.6.'}};
+function binInfo(){ const m = BIN.mode, I = BIN_INFO[m]; pressTabs('bintabs', 'm', m);
+  $('binfo').innerHTML = code(I.code, I.out) + `<p class="cap">${I.cap}</p>` + (m === 'r' ? '<div class="row"><button type="button" id="binsim">Run 500 experiments</button></div>' : '');
+  if (m === 'r') $('binsim').onclick = () => { BIN.sim = range(500).map(() => range(12).reduce(a => a + (Math.random() < .5 ? 1 : 0), 0)); BIN.simStart = performance.now(); requestRender(); }; }
+
+/* ---------- step 4: Poisson ---------- */
+const POI = {from:0, to:0, start:-1e9, q:'exact', touched:false};
+const poiK = now => REDUCED ? POI.to : lerp(POI.from, POI.to, ease(clamp((now - POI.start) / 700)));
+const PX = k => 70 + (k + .5) * 490 / 13;
+const POI_VAL = [{exact:D.pois.d3, upto:D.pois.p3, atleast:D.pois.ge3}, {exact:0.1687179, upto:0.342296, atleast:0.8264219}];
+function drawPois(t, now){ let s = ''; const kl = poiK(now), hi = kl >= .5, bats = hi ? D.pois.bats45 : D.pois.bats06, ob = POI.touched ? Math.abs(kl - .5) * 2 : 1;
+  for (let i = 0; i < 8; i++){ const x = 26 + i * 69, y = 26, k = POI.touched ? 1 : seg(t, .04 + i * .05, .1 + i * .05);
+    s += `<rect x="${x}" y="${y}" width="62" height="104" rx="7" class="frame"/>` + T(x + 31, 150, 'Hour ' + (i + 1), 'tiny', 'text-anchor="middle"');
+    if (k <= 0) continue;
+    for (let j = 0; j < bats[i]; j++) s += `<circle cx="${x + 13 + (j % 3) * 18}" cy="${y + 16 + Math.floor(j / 3) * 18}" r="6" style="fill:var(--tf)" opacity="${(k * ob).toFixed(2)}"/>`;
+    s += T(x + 31, y + 92, bats[i], 'big', `text-anchor="middle" style="fill:var(--ink)" opacity="${(k * ob).toFixed(2)}"`); }
+  s += T(70, 186, `λ = ${hi ? '4.5' : '0.6'} bats per hour`, 'lab');
+  const ymax = lerp(.6, .2, kl), PY = p => 470 - Math.min(p, ymax) / ymax * 270, stp = ymax > .35 ? .1 : .05;
+  for (let v = 0; v <= ymax + 1e-9; v += stp) s += line(70, PY(v), 560, PY(v), 'stroke:var(--grid)') + T(62, PY(v) + 5, v < 1e-9 ? '0' : v.toFixed(2), 'tick', 'text-anchor="end"');
+  s += T(18, 335, 'Probability', 'lab', 'transform="rotate(-90 18 335)" text-anchor="middle"') + T(315, 528, 'Bats in one hour', 'lab', 'text-anchor="middle"');
+  const q = POI.q, kh = POI.touched ? 1 : seg(t, .55, .7);
+  for (let k = 0; k <= 12; k++){ const p = lerp(D.pois.d06[k], D.pois.d45[k], kl), kb = POI.touched ? 1 : seg(t, .4, .55), h = (470 - PY(p)) * kb;
+    let tok = 'tb'; if (kh > 0 && ((q === 'exact' && k === 3) || (q === 'upto' && k <= 3) || (q === 'atleast' && k >= 3))) tok = q === 'exact' ? 'acc' : 'acc2';
+    s += `<rect x="${n1(PX(k) - 14)}" y="${n1(470 - h)}" width="28" height="${n1(Math.max(h, 0))}" rx="2" style="fill:var(--${tok})"/>` + T(PX(k), 492, k, 'tick', 'text-anchor="middle"'); }
+  if (kh > 0){ const V = POI_VAL[hi ? 1 : 0][q], o = `opacity="${kh.toFixed(2)}"`, col = q === 'exact' ? 'acc' : 'acc2';
+    const L1 = {exact:'dpois(3) = ', upto:'ppois(3) = ', atleast:'ppois(2, lower.tail = FALSE) = '}[q] + V.toFixed(4), L2 = {exact:'exactly 3 bats', upto:'0, 1, 2 or 3 bats', atleast:'3 or more bats'}[q];
+    s += T(556, 224, L1, 'lab halo', `text-anchor="end" style="fill:var(--${col})" ${o}`) + T(556, 244, L2, 'labm halo', `text-anchor="end" ${o}`); }
+  return s; }
+function poiInfo(){ const hi = POI.to === 1, lam = hi ? '4.5' : '0.6', q = POI.q; pressTabs('lamtabs', 'l', POI.to); pressTabs('qtabs', 'q', q);
+  const rp = code(`rpois(n = 8, lambda = ${lam})`, '[1] ' + (hi ? D.pois.bats45 : D.pois.bats06).join(' '));
+  const Q = {exact:[`dpois(x = 3, lambda = ${lam})`, hi ? D.P.d45 : D.P.d06, 'One bar, the chance of exactly 3 bats in an hour.'],
+    upto:[`ppois(q = 3, lambda = ${lam}, lower.tail = TRUE)`, hi ? D.P.p45 : D.P.p06, 'Bars 0 to 3 added up, the chance of 3 bats or fewer.'],
+    atleast:[`ppois(q = 2, lambda = ${lam}, lower.tail = FALSE)`, hi ? D.P.g45 : D.P.g06, 'lower.tail = FALSE gives the chance of more than q. More than 2 bats is the same as at least 3, so q is 2 and not 3.']}[q];
+  $('pinfo').innerHTML = rp + code(Q[0], Q[1]) + `<p class="cap">${Q[2]}</p>`; }
+
+/* ---------- step 5: normal and the four function types ---------- */
+const NRM = {x:null};
+const NX = v => 300 + v * 70, NY = d => 330 - d * 600;
+function curvePath(a, b){ let p = ''; for (let v = a; v <= b + 1e-9; v += .05) p += (p ? 'L' : 'M') + n1(NX(v)) + ',' + n1(NY(dnorm(v))); return p; }
+const xs2 = v => fmt(v, 2);
+function drawNormal(t){ let s = ''; const man = NRM.x !== null, px = man ? NRM.x : 1.96, dx = man ? NRM.x : 1;
+  const kc = man ? 1 : seg(t, 0, .15), kd = man ? 1 : seg(t, .15, .3), kp = man ? 1 : seg(t, .32, .48), kq = man ? 1 : seg(t, .5, .66);
+  if (kp > 0){ const xe = lerp(-3.5, px, kp); s += `<path d="${curvePath(-3.5, xe)} L${n1(NX(xe))},330 L${n1(NX(-3.5))},330 Z" style="fill:var(--acc2); opacity:.24"/>`; }
+  s += line(NX(-3.5), 330, NX(3.5), 330, 'stroke:var(--ink); stroke-width:1.5');
+  for (let v = -3; v <= 3; v++) s += line(NX(v), 330, NX(v), 337, 'stroke:var(--ink)') + T(NX(v), 354, fmt(v, 0), 'tick', 'text-anchor="middle"');
+  s += `<path d="${curvePath(-3.5, lerp(-3.5, 3.5, kc))}" style="fill:none; stroke:var(--ink); stroke-width:2.2"/>`;
+  if (kd > 0){ const top = NY(dnorm(dx)), right = dx < 1.6;
+    s += line(NX(dx), 330, NX(dx), lerp(330, top, kd), 'stroke:var(--acc); stroke-width:3') + `<circle cx="${n1(NX(dx))}" cy="${n1(lerp(330, top, kd))}" r="4.5" style="fill:var(--acc)"/>`;
+    if (kd > .9) s += T(NX(dx) + (right ? 10 : -10), top - 8, `dnorm(${xs2(dx)}) = ${dnorm(dx).toFixed(3)}`, 'lab halo', `text-anchor="${right ? 'start' : 'end'}" style="fill:var(--acc)"`); }
+  if (kp > .9) s += T(36, 64, `pnorm(${xs2(px)}) = ${pnorm(px).toFixed(3)}`, 'lab halo', 'style="fill:var(--acc2)"') + T(36, 84, 'shaded area to the left of x', 'labm halo');
+  if (kq > 0){ const o = `opacity="${kq.toFixed(2)}"`, xq = NX(px);
+    s += `<polygon points="${n1(xq)},${330 + 2} ${n1(xq - 7)},${342} ${n1(xq + 7)},${342}" style="fill:var(--ink)" ${o}/>` + T(xq, 378, 'x = ' + xs2(px), 'labm halo', `text-anchor="middle" ${o}`);
+    s += T(36, 114, `qnorm(${pnorm(px).toFixed(3)}) = ${xs2(px)}`, 'lab halo', o) + T(36, 134, 'turns the area back into x', 'labm halo', o); }
+  const kr0 = man ? 1 : seg(t, .68, .72);
+  if (kr0 > 0){ s += T(36, 414, 'rnorm(40) after set.seed(217)', 'labm', `opacity="${kr0.toFixed(2)}"`) + line(NX(-3.5), 536, NX(3.5), 536, 'stroke:var(--rule)');
+    const lev = {}; D.rn.forEach((v, j) => { const b = Math.floor(v / .25), l = lev[b] = (lev[b] ?? -1) + 1, cx = NX((b + .5) * .25), cy = 528 - l * 11;
+      const k = man ? 1 : seg(t, .7 + j * .0065, .74 + j * .0065); if (k <= 0) return;
+      s += `<circle cx="${n1(cx)}" cy="${n1(lerp(400, cy, k))}" r="5" style="fill:var(--td); stroke:var(--surface); stroke-width:1" opacity="${k.toFixed(2)}"/>`; }); }
+  return s; }
+
+/* ---------- step 6: simulating the corn experiment ---------- */
+const FERT = [{n:'fert.1', mu:170, sd:30, tok:'ta'}, {n:'fert.2', mu:130, sd:14, tok:'td'}, {n:'fert.3', mu:180, sd:23, tok:'tc'}];
+const CORN = {data:[D.corn.f1, D.corn.f2, D.corn.f3], src:'R', start:-1e9};
+const CY = v => 480 - (v - 90) / 150 * 440, CXc = [196, 340, 484], jit = i => ((i * 37) % 25 - 12) * 1.5;
+function rnormJS(m, s){ let u = 0; while (u === 0) u = Math.random(); return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); }
+function cornStats(){ return CORN.src === 'R' ? {m:D.corn.mean, s:D.corn.sd} : {m:CORN.data.map(mean), s:CORN.data.map(sdev)}; }
+function drawCorn(t, now){ let s = ''; const br = CORN.src === 'browser', st = cornStats();
+  for (let v = 100; v <= 225; v += 25) s += line(80, CY(v), 570, CY(v), 'stroke:var(--grid)') + T(72, CY(v) + 5, v, 'tick', 'text-anchor="end"');
+  s += T(20, 260, 'Yield (bushels per acre)', 'lab', 'transform="rotate(-90 20 260)" text-anchor="middle"');
+  const kcv = br ? 1 : seg(t, 0, .18);
+  FERT.forEach((f, g) => { const cx = CXc[g], pts = [];
+    for (let v = Math.max(92, f.mu - 3.2 * f.sd); v <= Math.min(238, f.mu + 3.2 * f.sd); v += f.sd / 10) pts.push([cx - 16 - dnorm((v - f.mu) / f.sd) / f.sd * 1700 * kcv, CY(v)]);
+    s += `<path d="M${n1(cx - 16)},${n1(pts[0][1])} ${pts.map(p => 'L' + n1(p[0]) + ',' + n1(p[1])).join(' ')} L${n1(cx - 16)},${n1(pts[pts.length - 1][1])} Z" style="fill:var(--${f.tok}); fill-opacity:.2; stroke:var(--${f.tok}); stroke-width:1.5"/>`;
+    let landed = true;
+    CORN.data[g].forEach((v, i) => { const o = i + g * 25, k = br ? (REDUCED ? 1 : ease(clamp((now - CORN.start - o * 12) / 420))) : seg(t, .2 + o * .006, .25 + o * .006);
+      if (k < 1) landed = false; if (k <= 0) return;
+      s += `<circle cx="${n1(cx + 22 + jit(i))}" cy="${n1(lerp(30, CY(v), k))}" r="4.5" style="fill:var(--${f.tok}); stroke:var(--surface); stroke-width:1"/>`; });
+    s += line(cx - 16, CY(f.mu), cx + 56, CY(f.mu), 'stroke:var(--muted); stroke-width:1.5; stroke-dasharray:6 4');
+    const km = br ? (landed ? 1 : 0) : seg(t, .7, .84);
+    if (km > 0){ const y = CY(st.m[g]); s += line(cx - 6, y, cx + 56, y, `stroke:var(--ink); stroke-width:3; opacity:${km.toFixed(2)}`) + T(cx + 60, y + 5, st.m[g].toFixed(1), 'labm halo', `opacity="${km.toFixed(2)}" style="fill:var(--ink)"`); }
+    s += T(cx + 10, 506, f.n, 'lab', 'text-anchor="middle"') + T(cx + 10, 526, `μ = ${f.mu}, σ = ${f.sd}`, 'labm', 'text-anchor="middle"'); });
+  return s; }
+function cornTable(){ const st = cornStats();
+  $('corntab').innerHTML = FERT.map((f, g) => `<tr><td>${f.n}</td><td class="num">${f.mu}</td><td class="num">${st.m[g].toFixed(1)}</td><td class="num">${f.sd}</td><td class="num">${st.s[g].toFixed(1)}</td></tr>`).join('');
+  $('corncap').textContent = CORN.src === 'R' ? 'Simulated values are R\'s, from the knitted notes.' : 'These 75 yields were drawn in your browser. Press the button again to see how much the simulated means move from run to run.'; }
+
+/* ---------- step 7: mapply() and pivot_longer() ---------- */
+const MU = [170, 130, 180], SG = [30, 14, 23], WCX = [200, 320, 440], WRY = [264, 290];
+function drawMapply(t){ let s = '';
+  s += T(30, 50, 'n', 'lab') + T(30, 90, 'mu', 'lab') + T(30, 130, 'sigma', 'lab');
+  const act = j => t >= .06 + j * .1 && t < .16 + j * .1;
+  const anyAct = [0, 1, 2].some(act);
+  s += box(110, 30, 76, 30, '25', anyAct) + T(200, 50, 'one value, reused in every call', 'labm');
+  for (let j = 0; j < 3; j++){ s += box(110 + j * 90, 70, 76, 30, MU[j], act(j)) + box(110 + j * 90, 110, 76, 30, SG[j], act(j)); }
+  for (let j = 0; j < 3; j++){ const a = .06 + j * .1, k = seg(t, a, a + .06); if (k <= 0) continue;
+    s += line(148 + j * 90, 140, 112 + j * 190, 168, `stroke:var(--acc); stroke-width:1.5; opacity:${(k * .7).toFixed(2)}`);
+    s += box(24 + j * 190, 168, 176, 34, `rnorm(25, ${MU[j]}, ${SG[j]})`, false, 'cms', k); }
+  s += T(90, 228, 'new.data, 25 rows and 3 columns', 'labm');
+  const kr = seg(t, .42, .5);
+  for (let j = 0; j < 3; j++){ s += T(WCX[j], 250, 'V' + (j + 1), 'lab', `text-anchor="middle" opacity="${(1 - kr).toFixed(2)}"`) + T(WCX[j], 250, 'fert.' + (j + 1), 'lab', `text-anchor="middle" opacity="${kr.toFixed(2)}"`);
+    const a = .06 + j * .1, kv = seg(t, a + .04, a + .1);
+    [0, 1].forEach(i => { s += T(WCX[j], WRY[i] + 12, D.mapply['V' + (j + 1)][i].toFixed(2), 'cm', `text-anchor="middle" opacity="${kv.toFixed(2)}" style="fill:var(--ink)"`); }); }
+  s += line(90, 256, 500, 256, 'stroke:var(--rule)') + T(110, 276, '1', 'tiny', 'text-anchor="end"') + T(110, 302, '2', 'tiny', 'text-anchor="end"');
+  s += T(320, 330, '… 23 more rows', 'labm', `text-anchor="middle" opacity="${seg(t, .36, .4).toFixed(2)}"`);
+  const kl = seg(t, .52, .56);
+  if (kl > 0){ const o = `opacity="${kl.toFixed(2)}"`;
+    s += T(90, 368, 'new.data_long, 75 rows and 2 columns', 'labm', o) + T(560, 368, 'pivot_longer()', 'lab', `text-anchor="end" style="fill:var(--acc)" ${o}`);
+    s += T(200, 392, 'fertilzer.treat', 'lab', `text-anchor="middle" ${o}`) + T(380, 392, 'yield', 'lab', `text-anchor="middle" ${o}`) + line(90, 400, 500, 400, `stroke:var(--rule); opacity:${kl.toFixed(2)}`); }
+  for (let r = 0; r < 6; r++){ const i = Math.floor(r / 3), j = r % 3, k = seg(t, .58 + r * .055, .66 + r * .055); if (k <= 0) continue; const yL = 422 + r * 22;
+    s += T(lerp(WCX[j], 380, k), lerp(WRY[i] + 12, yL, k), D.mapply['V' + (j + 1)][i].toFixed(2), 'cm', `text-anchor="middle" style="fill:var(--acc)"`);
+    if (k > .8) s += T(200, yL, 'fert.' + (j + 1), 'cm', `text-anchor="middle" style="fill:var(--ink)" opacity="${((k - .8) * 5).toFixed(2)}"`); }
+  s += T(320, 552, '… 69 more rows', 'labm', `text-anchor="middle" opacity="${seg(t, .92, 1).toFixed(2)}"`);
+  return s; }
+
+/* ---------- step 8: sample size ---------- */
+const SS = {sigma:.75, conf:.99, W:.5, touched:false};
+const FINE = new Map(D.fine.map(r => [`${r.W}|${r.sigma.toFixed(2)}|${r.conf.toFixed(2)}`, r.n]));
+const zOf = c => D.z[Math.round((c - .9) / .01)];
+const nOf = () => FINE.get(`${SS.W}|${SS.sigma.toFixed(2)}|${SS.conf.toFixed(2)}`);
+const SX = v => 300 + v * 62, SYY = d => 220 - d * 380;
+function sPath(a, b){ let p = ''; for (let v = a; v <= b + 1e-9; v += .05) p += (p ? 'L' : 'M') + n1(SX(v)) + ',' + n1(SYY(dnorm(v))); return p; }
+function drawSample(t){ let s = ''; const k = SS.touched ? () => 1 : (a, b) => seg(t, a, b);
+  const z = zOf(SS.conf), E = SS.W / 2, raw = z * z * SS.sigma * SS.sigma / (E * E), n = nOf(), tail = pct((1 - SS.conf) / 2 * 100);
+  s += T(30, 34, `Standard normal curve, ${tail}% in each tail`, 'labm');
+  const kc = k(0, .18), kt = k(.2, .34);
+  if (kt > 0){ const o = kt.toFixed(2);
+    s += `<path d="${sPath(z, 4)} L${n1(SX(4))},220 L${n1(SX(z))},220 Z" style="fill:var(--td); opacity:${(o * .4).toFixed(2)}"/>` + `<path d="${sPath(-4, -z)} L${n1(SX(-z))},220 L${n1(SX(-4))},220 Z" style="fill:var(--td); opacity:${(o * .4).toFixed(2)}"/>`;
+    s += `<path d="${sPath(-z, z)} L${n1(SX(z))},220 L${n1(SX(-z))},220 Z" style="fill:var(--acc2); opacity:${(o * .16).toFixed(2)}"/>`;
+    s += T(300, 196, Math.round(SS.conf * 100) + '%', 'big', `text-anchor="middle" style="fill:var(--ink)" opacity="${o}"`);
+    [-1, 1].forEach(sg => { s += line(SX(sg * z), 220, SX(sg * z), SYY(dnorm(z)), `stroke:var(--td); stroke-width:2; opacity:${o}`) + T(SX(sg * z), 242, (sg < 0 ? '−' : '') + z.toFixed(3), 'labm', `text-anchor="middle" style="fill:var(--td)" opacity="${o}"`) +
+      T(SX(sg * 3.4), 206, tail + '%', 'labm', `text-anchor="middle" opacity="${o}"`); }); }
+  s += line(SX(-4), 220, SX(4), 220, 'stroke:var(--ink); stroke-width:1.5') + `<path d="${sPath(-4, lerp(-4, 4, kc))}" style="fill:none; stroke:var(--ink); stroke-width:2.2"/>`;
+  const kr = k(.36, .5);
+  if (kr > 0){ const half = SS.W * 200 * kr, o = `opacity="${kr.toFixed(2)}"`;
+    s += T(300, 282, 'Confidence interval for the mean box weight', 'labm', `text-anchor="middle" ${o}`) + T(300, 306, `W = ${SS.W} oz`, 'lab', `text-anchor="middle" ${o}`);
+    s += line(300 - half, 322, 300 + half, 322, 'stroke:var(--ink); stroke-width:3') + line(300 - half, 314, 300 - half, 330, 'stroke:var(--ink); stroke-width:2') + line(300 + half, 314, 300 + half, 330, 'stroke:var(--ink); stroke-width:2') + line(300, 316, 300, 328, 'stroke:var(--ink); stroke-width:2');
+    s += T(300 + SS.W * 100, 348, `E = ${E} oz`, 'labm', `text-anchor="middle" ${o}`); }
+  const L = [[.5, 'n = z² × σ² / E²', 'ink'], [.62, `  = ${z.toFixed(3)}² × ${SS.sigma}² / ${E}²`, 'ink'], [.74, `  = ${raw.toFixed(2)}`, 'ink'], [.86, `ceiling(${raw.toFixed(2)}) = ${n} boxes`, 'acc']];
+  L.forEach(([a, txt, col], j) => { const kk = k(a, a + .1); if (kk > 0) s += T(60, 404 + j * 40, txt, 'eq', `style="fill:var(--${col})" opacity="${kk.toFixed(2)}"`); });
+  return s; }
+function ssOut(){ $('ssso').textContent = SS.sigma.toFixed(2); $('ssco').textContent = Math.round(SS.conf * 100) + '%'; $('ssn').textContent = nOf(); $('ssz').textContent = 'z = ' + zOf(SS.conf).toFixed(3); pressTabs('ssw', 'w', SS.W); }
+
+/* ---------- step 9: nested loops ---------- */
+const G5 = D.grid.filter(r => r.W === 0.5);
+const LOOP = {view:'grid'};
+const LOOP_LINES = ['for (sigma in sigma_values) {', '  for (c in confidence_levels) {', '    z_critical <- qnorm((1-c)/2, lower.tail = FALSE)', '    n <- ceiling(((z_critical^2) * sigma^2) / E^2)',
+  '    results.2 <- rbind(results.2, data.frame(sigma = sigma,', '                       sample_size = n, confidence = c))', '  }', '}'];
+const loopFilled = t => Math.floor((REDUCED ? 1 : clamp((t - .02) / .9)) * 100);
+function drawLoop(t){ return LOOP.view === 'plot' ? drawLoopPlot(t) : drawLoopGrid(t); }
+function drawLoopGrid(t){ let s = ''; const filled = loopFilled(t), lmax = Math.log(107);
+  s += T(340, 34, 'confidence level (inner loop)', 'labm', 'text-anchor="middle"');
+  s += T(38, 270, 'sigma (outer loop)', 'labm', 'transform="rotate(-90 38 270)" text-anchor="middle"');
+  for (let c = 0; c < 10; c++) s += T(142 + c * 44, 66, (0.9 + c * .01).toFixed(2), 'tiny', 'text-anchor="middle"');
+  for (let r = 0; r < 10; r++) s += T(110, 80 + r * 38 + 24, ((r + 1) / 10).toFixed(1), 'tick', 'text-anchor="end"');
+  G5.forEach((row, i) => { const r = Math.floor(i / 10), c = i % 10, x = 120 + c * 44, y = 80 + r * 38;
+    if (i >= filled){ s += `<rect class="slot" x="${x + 2}" y="${y + 2}" width="40" height="34" rx="4"/>`; return; }
+    const fr = Math.log(row.n) / lmax;
+    s += `<rect x="${x + 2}" y="${y + 2}" width="40" height="34" rx="4" style="fill:var(--acc); fill-opacity:${(.1 + .72 * fr).toFixed(3)}"/>` +
+      T(x + 22, y + 24, row.n, 'cms', `text-anchor="middle" style="fill:var(--${fr > .62 ? 'onink' : 'ink'})"`); });
+  if (filled > 0){ const cur = filled - 1, row = G5[cur], r = Math.floor(cur / 10), c = cur % 10;
+    if (filled < 100) s += `<rect x="${120 + c * 44 + 1}" y="${80 + r * 38 + 1}" width="42" height="36" rx="5" style="fill:none; stroke:var(--td); stroke-width:2.5"/>`;
+    s += T(60, 506, 'sigma = ' + row.sigma.toFixed(1), 'calc') + T(200, 506, 'c = ' + row.conf.toFixed(2), 'calc') + T(320, 506, 'z = ' + row.z.toFixed(3), 'calc') + T(460, 506, 'n = ' + row.n, 'calc', 'style="fill:var(--acc)"');
+    s += T(60, 536, `rows in results.2: ${filled}${filled === 100 ? ' (10 sigma values × 10 confidence levels)' : ''}`, 'labm'); }
+  return s; }
+const LCONF = [[0, 'tc'], [5, 'ta'], [9, 'td']];
+function drawLoopPlot(t){ let s = ''; const X = v => 90 + (v - .1) / .9 * 440, Y = n => 470 - n / 110 * 400, kp = seg(t, 0, .25);
+  for (let n = 0; n <= 100; n += 25) s += line(90, Y(n), 530, Y(n), 'stroke:var(--grid)') + T(82, Y(n) + 5, n, 'tick', 'text-anchor="end"');
+  for (let r = 1; r <= 10; r++) s += T(X(r / 10), 494, (r / 10).toFixed(1), 'tick', 'text-anchor="middle"');
+  s += T(310, 526, 'sigma (oz)', 'lab', 'text-anchor="middle"') + T(26, 270, 'Boxes to weigh', 'lab', 'transform="rotate(-90 26 270)" text-anchor="middle"');
+  LCONF.forEach(([c, tok]) => { const pts = range(10).map(r => G5[r * 10 + c]), m = Math.max(1, Math.round(kp * 10));
+    s += poly(pts.slice(0, m).map(p => [X(p.sigma), Y(p.n)]), `stroke:var(--${tok}); stroke-width:2.4`);
+    pts.slice(0, m).forEach(p => { s += `<circle cx="${n1(X(p.sigma))}" cy="${n1(Y(p.n))}" r="3.8" style="fill:var(--${tok})"/>`; });
+    if (m === 10) s += T(X(1) + 10, Y(pts[9].n) + 5, `${Math.round(pts[9].conf * 100)}%, n = ${pts[9].n}`, 'labm', `style="fill:var(--${tok})"`); });
+  s += T(100, 60, 'Three of the ten confidence levels, W = 0.5 oz', 'labm');
+  return s; }
+function loopTick(t){ const lines = document.querySelectorAll('#loopcode .ln'); if (!lines.length) return; lines.forEach(l => l.classList.remove('hl', 'hl2'));
+  if (LOOP.view !== 'grid') return; const filled = loopFilled(t); if (filled <= 0 || filled >= 100) return;
+  lines[(filled - 1) % 10 === 0 ? 0 : 1].classList.add('hl'); [2, 3].forEach(i => lines[i].classList.add('hl2')); [4, 5].forEach(i => lines[i].classList.add('hl')); }
+
+/* ---------- step 10: Lotka-Volterra ---------- */
+const LVP0 = {alpha:1, beta:.2, delta:.5, gamma:.2};
+const LVR = {t:D.LV.t, x:D.LV.x, y:D.LV.y};
+const LVS = {p:{...LVP0}, curve:LVR};
+const niceMax = (v, base) => v <= base ? base : Math.ceil(v / 5) * 5;
+function drawLV(t){ let s = ''; const C = LVS.curve, N = C.t.length;
+  const ym = niceMax(Math.max(...C.x, ...C.y), 11), ys = ym === 11 ? 2.5 : ym / 5, X = v => 70 + v / 50 * 490, Y = v => 262 - v / ym * 232;
+  for (let v = 0; v <= ym + 1e-9; v += ys) s += line(70, Y(v), 560, Y(v), 'stroke:var(--grid)') + T(62, Y(v) + 5, +v.toFixed(1), 'tick', 'text-anchor="end"');
+  for (let v = 0; v <= 50; v += 10) s += T(X(v), 282, v, 'tick', 'text-anchor="middle"');
+  s += T(315, 302, 'Time', 'lab', 'text-anchor="middle"') + T(18, 146, 'Population density', 'lab', 'transform="rotate(-90 18 146)" text-anchor="middle"');
+  const last = Math.max(1, Math.round((REDUCED ? 1 : clamp((t - .03) / .82)) * (N - 1)));
+  const xp = [], yp = [], ph = [], xm = niceMax(Math.max(...C.x), 9), X2 = v => 130 + v / xm * 340, Y2 = v => 530 - v / ym * 200;
+  for (let i = 0; i <= last; i++){ xp.push([X(C.t[i]), Y(C.x[i])]); yp.push([X(C.t[i]), Y(C.y[i])]); ph.push([X2(C.x[i]), Y2(C.y[i])]); }
+  s += poly(xp, 'stroke:var(--tc); stroke-width:2.4') + poly(yp, 'stroke:var(--ta); stroke-width:2.4');
+  s += `<circle cx="${n1(xp[last][0])}" cy="${n1(xp[last][1])}" r="4.5" style="fill:var(--tc)"/><circle cx="${n1(yp[last][0])}" cy="${n1(yp[last][1])}" r="4.5" style="fill:var(--ta)"/>`;
+  s += `<rect class="frame" x="130" y="330" width="340" height="200"/>`;
+  [0, ym / 2, ym].forEach(v => { s += T(122, Y2(v) + 5, +v.toFixed(1), 'tick', 'text-anchor="end"'); });
+  [0, xm / 3, 2 * xm / 3, xm].forEach(v => { s += T(X2(v), 548, +v.toFixed(1), 'tick', 'text-anchor="middle"'); });
+  s += T(482, 548, 'Prey', 'lab') + T(92, 430, 'Predator', 'lab', 'transform="rotate(-90 92 430)" text-anchor="middle"') + T(462, 350, 'Predator against prey', 'labm', 'text-anchor="end"');
+  s += poly(ph, 'stroke:var(--ink); stroke-width:1.8; opacity:.8') + `<circle cx="${n1(ph[last][0])}" cy="${n1(ph[last][1])}" r="5" style="fill:var(--acc)"/>`;
+  return s; }
+const LV_SL = [['alpha', 'α prey growth', .2, 2, .1], ['beta', 'β eating rate', .05, .5, .01], ['delta', 'δ share turned into predators', .1, 1, .05], ['gamma', 'γ predator death', .05, .6, .01]];
+function lvUpdate(){ const p = LVS.p, def = Object.keys(LVP0).every(k => Math.abs(p[k] - LVP0[k]) < 1e-9);
+  LVS.curve = def ? LVR : lvSolve(p); LV_SL.forEach(([k]) => { $('lv-' + k).value = p[k]; $('lvo-' + k).textContent = p[k].toFixed(2); });
+  $('lvcap').textContent = def ? 'These curves are the deSolve::ode() output from R with the notes\' values. Moving a slider solves the model again in your browser.' : 'Solved in your browser with these values. Press the button to go back to R\'s output.'; }
+
+/* ---------- step 11: choosing r, d, p or q ---------- */
+function drawOverview(t){ let s = '';
+  const tiles = [[20, 16, 'r', 'random draws'], [310, 16, 'd', 'height of the curve'], [20, 290, 'p', 'area to the left'], [310, 290, 'q', 'x for a given area']];
+  tiles.forEach(([x, y, l, txt], i) => { const k = seg(t, i * .15, i * .15 + .3), mx = v => x + 135 + v * 34, my = d => y + 200 - d * 300;
+    s += `<g opacity="${k.toFixed(2)}"><rect class="frame" x="${x}" y="${y}" width="270" height="254" rx="8"/>` + T(x + 16, y + 32, l + '…()', 'big', 'style="fill:var(--ink)"') + T(x + 16, y + 54, txt, 'labm');
+    let path = ''; for (let v = -3.5; v <= 3.5 + 1e-9; v += .1) path += (path ? 'L' : 'M') + n1(mx(v)) + ',' + n1(my(dnorm(v)));
+    if (l === 'p'){ let a = ''; for (let v = -3.5; v <= 1 + 1e-9; v += .1) a += (a ? 'L' : 'M') + n1(mx(v)) + ',' + n1(my(dnorm(v))); s += `<path d="${a} L${n1(mx(1))},${y + 200} L${n1(mx(-3.5))},${y + 200} Z" style="fill:var(--acc2); opacity:.3"/>`; }
+    s += `<path d="${path}" style="fill:none; stroke:var(--ink); stroke-width:2"/>` + line(mx(-3.5), y + 200, mx(3.5), y + 200, 'stroke:var(--ink)');
+    if (l === 'd') s += line(mx(1), y + 200, mx(1), my(dnorm(1)), 'stroke:var(--acc); stroke-width:3');
+    if (l === 'q') s += `<polygon points="${n1(mx(1))},${y + 202} ${n1(mx(1) - 7)},${y + 214} ${n1(mx(1) + 7)},${y + 214}" style="fill:var(--ink)"/>` + T(mx(1), y + 234, 'x', 'labm', 'text-anchor="middle"');
+    if (l === 'r'){ const lev = {}; D.rn.slice(0, 24).forEach(v => { const b = Math.floor(v / .5), lv = lev[b] = (lev[b] ?? -1) + 1; s += `<circle cx="${n1(mx((b + .5) * .5))}" cy="${n1(y + 228 - lv * 9)}" r="4" style="fill:var(--td)"/>`; }); }
+    s += '</g>'; });
+  return s; }
+const QUIZ = [
+  ['The chance that exactly 3 bats visit in the next hour, at 0.6 bats per hour.', ['dpois(3, 0.6)', 'ppois(3, 0.6)', 'rpois(3, 0.6)', 'qpois(0.3, 0.6)'], 0, 'dpois() gives the probability of one exact count. Here it is 0.0198.'],
+  ['The chance of 3 bats or fewer.', ['dpois(3, 0.6)', 'ppois(3, 0.6)', 'ppois(3, 0.6, lower.tail = FALSE)', 'rpois(3, 0.6)'], 1, 'ppois() adds up the probabilities of 0, 1, 2 and 3 bats. Here it is 0.9966.'],
+  ['The chance of at least 3 bats.', ['ppois(3, 0.6, lower.tail = FALSE)', 'dpois(3, 0.6)', 'ppois(2, 0.6, lower.tail = FALSE)', 'qpois(0.3, 0.6)'], 2, 'lower.tail = FALSE gives the chance of more than q, and more than 2 is at least 3. Here it is 0.0231.'],
+  ['Eight hours of made-up bat counts to test your code.', ['dpois(8, 0.6)', 'rpois(8, 0.6)', 'ppois(8, 0.6)', 'qpois(0.8, 0.6)'], 1, 'r functions make random numbers. Run set.seed() first if you want the same counts every time.'],
+  ['The z value that leaves 0.5% in the upper tail, for a 99% interval.', ['pnorm(0.995)', 'dnorm(0.99)', 'qnorm(0.005, lower.tail = FALSE)', 'rnorm(0.99)'], 2, 'q functions turn an area into a value. qnorm(0.995) gives the same 2.576.'],
+  ['Yields for 25 plots with mean 170 and standard deviation 30.', ['dnorm(25, 170, 30)', 'rnorm(170, 25, 30)', 'pnorm(25, 170, 30)', 'rnorm(25, 170, 30)'], 3, 'rnorm() takes the number of values first, then the mean, then the standard deviation.']];
+function quizWidget(){ return `<div class="panel quiz"><h3>Which function do you need?</h3>${QUIZ.map((q, i) => `<div class="q" data-q="${i}"><p>${q[0]}</p><div class="opts">${q[1].map((o, j) => `<button type="button" data-o="${j}">${esc(o)}</button>`).join('')}</div><p class="fb" id="fb-${i}"></p></div>`).join('')}</div>`; }
+function quizBind(){ document.querySelectorAll('.quiz .q').forEach(q => { const i = +q.dataset.q; q.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  const ok = +b.dataset.o === QUIZ[i][2]; q.querySelectorAll('button').forEach(x => x.classList.remove('right', 'wrong')); b.classList.add(ok ? 'right' : 'wrong');
+  $('fb-' + i).textContent = ok ? 'Yes. ' + QUIZ[i][3] : 'Not quite. Ask whether you need random numbers, the probability of one value, a total probability, or a value for a given probability.'; })); }); }
+
+/* ---------- steps ---------- */
+const FERT_LEG = FERT.map(f => [f.tok, f.n]);
+const STEPS = [
+{ title:'Random numbers from a formula', dur:12000,
+  legend:legendFor([['acc', 'Newest number'], ['tb', 'Earlier numbers']]),
+  body:`<p>A computer cannot flip a coin. It makes numbers that look random with a formula, so they are called pseudorandom numbers.</p>
+  <p>The notes use a multiplicative congruential generator. Start from a seed x<sub>0</sub>. Multiply by b, keep the remainder after dividing by m, and divide that remainder by m to get a number between 0 and 1.</p>
+  <p class="formula">x<sub>n</sub> = b·x<sub>n−1</sub> mod m &nbsp;&nbsp; u<sub>n</sub> = x<sub>n</sub> / m</p>
+  <p>The notes use m = 30269, b = 171 and x<sub>0</sub> = 27218. In R, <code>%%</code> gives the remainder, so <code>7 %% 3</code> is 1.</p>`,
+  widget:() => `<div class="panel"><h3>The loop from the notes</h3>${code('random.number <- numeric(25)\nm <- 30269\nb <- 171\nrandom.seed <- 27218\nfor (i in 1:25) {\n  random.seed <- (b * random.seed) %% m\n  random.number[i] <- random.seed / m\n}\nrandom.number', D.P.lcg_head.split('\n').slice(0, 2).join('\n') + '\n…')}</div>
+    <div class="panel"><h3>Try another seed</h3><div class="row"><label for="seedin">Seed x₀</label><input id="seedin" type="number" min="1" max="30268" step="1" value="${LCG.seed}"><button type="button" id="seedgo">Run 25 steps</button><button type="button" id="seedreset">Back to 27218</button></div>
+    <p class="cap" id="seedmsg">Any whole number from 1 to 30268 works. The same seed always gives the same 25 numbers, and with m = 30269 and b = 171 the list only repeats after 30,268 numbers.</p></div>`,
+  enter:() => { $('seedgo').onclick = () => { const v = Number($('seedin').value);
+      if (!Number.isInteger(v) || v < 1 || v > 30268){ $('seedmsg').textContent = 'Use a whole number from 1 to 30268.'; return; }
+      LCG.seed = v; LCG.run = lcgRun(v); restart(); };
+    $('seedreset').onclick = () => { LCG.seed = 27218; LCG.run = lcgRun(27218); $('seedin').value = 27218; restart(); }; },
+  draw:drawLCG },
+
+{ title:'runif() and set.seed()', dur:4600,
+  legend:legendFor([['tb', 'No seed'], ['acc', 'set.seed(217)']]),
+  body:`<p>R has a better generator built in. <code>runif(25, min = 0, max = 1)</code> gives 25 uniform numbers between 0 and 1. Without a seed, R picks the starting point itself, so every run gives new numbers.</p>
+  <p><code>set.seed(217)</code> fixes the starting point. Run it before <code>runif(25)</code> and you get the same 25 numbers every time, on another computer too.</p>
+  <p>In the notes, <code>set.seed(217)</code> comes once, before the second <code>runif()</code>. Every random number after it (the coin flips, the bats and the corn yields) follows from that seed, so knitting the notes again prints the same numbers.</p>`,
+  widget:() => `<div class="panel"><h3>From the notes</h3>${code('set.seed(217)\nrunif(25, min = 0, max = 1)', D.P.useed.split('\n').slice(0, 2).join('\n') + '\n…')}
+    <div class="row"><button type="button" id="noseed">Run without a seed</button><button type="button" id="withseed">Run with set.seed(217)</button></div>
+    <p class="cap">The top row is drawn in your browser and changes every time. The two seeded rows are R's numbers from the knitted notes and never change.</p></div>`,
+  enter:() => { $('noseed').onclick = () => { SEED.a = range(25).map(() => Math.random()); restart(); }; $('withseed').onclick = () => restart(); },
+  draw:drawSeed },
+
+{ title:'Binomial distribution with 12 coin flips', dur:6400,
+  legend:legendFor([['ta', 'Heads'], ['tb', 'Probability of each count'], ['td', 'Browser experiments']]),
+  body:`<p>The binomial distribution counts successes in n yes-or-no trials that each succeed with probability p, such as heads in coin flips or seeds that germinate.</p>
+  <p class="formula">P(X = k) = (n choose k) p<sup>k</sup> (1 − p)<sup>n − k</sup></p>
+  <p>The notes flip a fair coin 12 times. Each R function for the binomial starts with a letter that says what it returns. Pick one to see it on the chart.</p>`,
+  widget:() => `<div class="panel"><div class="tabs" id="bintabs">${['r', 'd', 'p', 'q'].map(m => `<button type="button" data-m="${m}" aria-pressed="${m === 'd'}">${m}binom()</button>`).join('')}</div><div id="binfo" class="widget"></div></div>`,
+  enter:() => { BIN.mode = 'd'; BIN.touched = false; binInfo();
+    document.querySelectorAll('#bintabs button').forEach(b => b.onclick = () => { BIN.mode = b.dataset.m; BIN.touched = true; binInfo(); finish(); }); },
+  live:now => now - BIN.simStart < 1600, draw:drawBinom },
+
+{ title:'Poisson distribution for bats at a nest box', dur:6000,
+  legend:legendFor([['tf', 'One bat'], ['tb', 'Probability of each count']]),
+  body:`<p>The Poisson distribution describes counts, such as the number of bats that visit a nest box in an hour. Its one parameter, the rate λ, is both the mean and the variance.</p>
+  <p class="formula">P(X = k) = λ<sup>k</sup> e<sup>−λ</sup> / k!</p>
+  <p>The boxes show <code>rpois()</code> for 8 hours of watching, and the bars show <code>dpois()</code> for every count. Switch the rate to see how the shape changes.</p>`,
+  widget:() => `<div class="panel"><h3>Rate</h3><div class="tabs" id="lamtabs"><button type="button" data-l="0" aria-pressed="true">0.6 bats per hour</button><button type="button" data-l="1" aria-pressed="false">4.5 bats per hour</button></div>
+    <h3>Question</h3><div class="tabs" id="qtabs"><button type="button" data-q="exact" aria-pressed="true">Exactly 3</button><button type="button" data-q="upto" aria-pressed="false">Up to 3</button><button type="button" data-q="atleast" aria-pressed="false">At least 3</button></div>
+    <div id="pinfo" class="widget"></div></div>`,
+  enter:now => { POI.from = POI.to = 0; POI.start = -1e9; POI.q = 'exact'; POI.touched = false; poiInfo();
+    document.querySelectorAll('#lamtabs button').forEach(b => b.onclick = () => { const n = performance.now(), l = +b.dataset.l; if (l === POI.to) return; POI.from = poiK(n); POI.to = l; POI.start = n; POI.touched = true; poiInfo(); finish(); });
+    document.querySelectorAll('#qtabs button').forEach(b => b.onclick = () => { POI.q = b.dataset.q; POI.touched = true; poiInfo(); finish(); }); },
+  live:now => now - POI.start < 760, draw:drawPois },
+
+{ title:'Normal distribution and the r, d, p, q functions', dur:9000,
+  legend:legendFor([['acc', 'd: height'], ['acc2', 'p: area'], ['td', 'r: random draws']]),
+  body:`<p>The normal distribution is the bell curve, set by a mean μ and a standard deviation σ. The standard normal has μ = 0 and σ = 1.</p>
+  <p>Every distribution in R comes with four functions, named by their first letter. The figure shows all four for the standard normal.</p>
+  <p>For counts, d gives the probability of one value. For a continuous variable like this one, d gives the height of the curve, and probabilities are areas.</p>`,
+  widget:() => `<div class="panel"><h3>Move x</h3><div class="ctl"><label for="nx">x</label><input id="nx" type="range" min="-3" max="3" step="0.01" value="1.96"><output id="nxo">1.96</output></div>
+    <p class="cap">The height, the area and the q label follow x. These values are computed in your browser.</p></div>
+    <div class="panel"><h3>The four function types</h3><div class="tablewrap"><table class="left"><thead><tr><th>Function</th><th>Returns</th><th>Example</th><th>Result</th></tr></thead><tbody>
+    <tr><td><code>rnorm()</code></td><td>random numbers</td><td><code>rnorm(40)</code></td><td class="num">40 draws</td></tr>
+    <tr><td><code>dnorm()</code></td><td>height of the curve</td><td><code>dnorm(1)</code></td><td class="num">0.242</td></tr>
+    <tr><td><code>pnorm()</code></td><td>area to the left</td><td><code>pnorm(1.96)</code></td><td class="num">0.975</td></tr>
+    <tr><td><code>qnorm()</code></td><td>x for a given area</td><td><code>qnorm(0.975)</code></td><td class="num">1.96</td></tr></tbody></table></div>
+    <p class="cap">The same four letters work for every distribution: <code>runif()</code>, <code>dbinom()</code>, <code>ppois()</code>, <code>qnorm()</code> and so on.</p></div>`,
+  enter:() => { NRM.x = null; $('nx').oninput = e => { NRM.x = +e.target.value; $('nxo').textContent = NRM.x.toFixed(2); finish(); }; },
+  draw:drawNormal },
+
+{ title:'Simulating the corn fertilizer experiment', dur:7000,
+  legend:legendFor(FERT_LEG) + '<span><i class="ln"></i>Simulated mean</span><span><i class="dash"></i>True mean</span>',
+  body:`<p>Simulated data help plan an experiment and test code before the real data exist.</p>
+  <p>The notes plan a corn trial with three fertilizers and 25 plots each. Yields are assumed normal, with a different mean and standard deviation for each fertilizer, in bushels per acre. <code>rnorm()</code> draws the 25 yields for each group.</p>
+  <p>The simulated means land near the true means but not on them. With 25 plots, fert.1 came out about 12 bushels below its true mean of 170.</p>`,
+  widget:() => `<div class="panel"><h3>True and simulated values</h3><div class="tablewrap"><table><thead><tr><th>Group</th><th>True mean</th><th>Simulated mean</th><th>True SD</th><th>Simulated SD</th></tr></thead><tbody id="corntab"></tbody></table></div>
+    <p class="cap" id="corncap"></p><div class="row"><button type="button" id="cornnew">Simulate again in the browser</button><button type="button" id="cornr">Back to R's numbers</button></div></div>
+    <div class="panel"><h3>From the notes</h3>${code('n <- 25 #number of plots\nfert.1 <- rnorm(n, a.mu, a.sigma)   # 170, 30\nfert.2 <- rnorm(n, b.mu, b.sigma)   # 130, 14\nfert.3 <- rnorm(n, c.mu, c.sigma)   # 180, 23')}</div>`,
+  enter:() => { cornTable();
+    $('cornnew').onclick = () => { CORN.data = FERT.map(f => range(25).map(() => rnormJS(f.mu, f.sd))); CORN.src = 'browser'; CORN.start = performance.now(); cornTable(); finish(); };
+    $('cornr').onclick = () => { CORN.data = [D.corn.f1, D.corn.f2, D.corn.f3]; CORN.src = 'R'; cornTable(); restart(); }; },
+  live:now => CORN.src === 'browser' && now - CORN.start < 1500, draw:drawCorn },
+
+{ title:'Simulating all three groups with mapply()', dur:9000,
+  legend:'',
+  body:`<p>One <code>rnorm()</code> line per group gets long when there are many groups. <code>mapply()</code> from Week 9 runs a function over several vectors at once.</p>
+  <p>It calls <code>rnorm()</code> once for each position: the first mean with the first standard deviation, then the second with the second, and so on. The single n = 25 is reused in every call. The result is a 25 by 3 matrix, which <code>as_tibble()</code> names V1, V2 and V3.</p>
+  <p><code>pivot_longer()</code> then stacks the three columns into one column of yields with a column that names the fertilizer, the long format that <code>group_by()</code> and <code>ggplot()</code> need.</p>`,
+  widget:() => `<div class="panel"><h3>From the notes</h3>${code('n <- 25\nmu <- c(170, 130, 180)\nsigma <- c(30, 14, 23)\nnew.data <- as_tibble(mapply(rnorm, n, mu, sigma))\nnew.data <- new.data %>%\n  rename(fert.1 = V1, fert.2 = V2, fert.3 = V3)\nnew.data_long <- new.data %>%\n  pivot_longer(cols = starts_with("fert.1"):starts_with("fert.3"),\n               names_to = "fertilzer.treat",\n               values_to = "yield")')}
+    <p class="cap"><code>as_tibble()</code> prints a warning here because the matrix has no column names. <code>rename()</code> gives the columns real names.</p></div>
+    <div class="panel"><h3>Check with summary statistics</h3><div class="tablewrap"><table><thead><tr><th>Group</th><th>True mean</th><th>mean_yield</th><th>True SD</th><th>sd_yield</th></tr></thead><tbody>
+    ${FERT.map((f, g) => `<tr><td>${f.n}</td><td class="num">${f.mu}</td><td class="num">${D.mapply.mean[g].toFixed(1)}</td><td class="num">${f.sd}</td><td class="num">${D.mapply.sd[g].toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="cap">These numbers differ from the last step because the random numbers keep coming from the same seeded stream.</p></div>`,
+  draw:drawMapply },
+
+{ title:'Sample size for the cereal boxes', dur:7000,
+  legend:legendFor([['td', 'Tails outside the interval'], ['acc2', 'Confidence level']]),
+  body:`<p>A cereal company wants to estimate the mean weight of its 12 oz boxes. Past data give a standard deviation of 0.75 oz. How many boxes give a 99% confidence interval 0.5 oz wide?</p>
+  <p class="formula">n = z<sup>2</sup> σ<sup>2</sup> / E<sup>2</sup></p>
+  <p>E is half the interval width, the margin of error. z is the critical value that leaves (1 − confidence) / 2 in each tail, which <code>qnorm()</code> finds. <code>ceiling()</code> rounds up, because 59.72 boxes is not enough and you cannot weigh part of a box.</p>`,
+  widget:() => `<div class="panel"><h3>Change the inputs</h3><div class="ctl">
+    <label for="sss">σ (oz)</label><input id="sss" type="range" min="0.1" max="1" step="0.05" value="${SS.sigma}"><output id="ssso"></output>
+    <label for="ssc">Confidence</label><input id="ssc" type="range" min="90" max="99" step="1" value="${Math.round(SS.conf * 100)}"><output id="ssco"></output></div>
+    <div class="row"><span class="cap">Width W</span><div class="tabs" id="ssw">${[0.25, 0.5, 1].map(w => `<button type="button" data-w="${w}" aria-pressed="${w === SS.W}">${w} oz</button>`).join('')}</div></div>
+    <div class="cards"><div class="card on"><b>Boxes to weigh</b><span class="big" id="ssn"></span><small id="ssz"></small></div></div>
+    <p class="cap">Sample sizes come from R, with the same formula as the notes.</p></div>
+    <div class="panel"><h3>From the notes</h3>${code('W <- 0.5\nE <- 0.5/2\nconfidence <- 0.01\nz_critical_99 <- qnorm(confidence/2, lower.tail = FALSE)\nsigma <- 0.75\nn <- ceiling(((z_critical_99^2)*sigma^2)/E^2)\nn', '[1] ' + D.n_one)}</div>`,
+  enter:() => { SS.sigma = .75; SS.conf = .99; SS.W = .5; SS.touched = false; $('sss').value = .75; $('ssc').value = 99; ssOut();
+    $('sss').oninput = e => { SS.sigma = Math.round(+e.target.value * 100) / 100; SS.touched = true; ssOut(); finish(); };
+    $('ssc').oninput = e => { SS.conf = Math.round(+e.target.value) / 100; SS.touched = true; ssOut(); finish(); };
+    document.querySelectorAll('#ssw button').forEach(b => b.onclick = () => { SS.W = +b.dataset.w; SS.touched = true; ssOut(); finish(); }); },
+  draw:drawSample },
+
+{ title:'Nested loops over sigma and confidence', dur:10000,
+  legend:'',
+  body:`<p>We rarely know σ in advance, and the confidence level is a choice. The notes loop over both to see how the sample size changes, with W = 0.5 oz.</p>
+  <p>Watch the order in which the cells fill. The outer loop picks a sigma and holds it while the inner loop runs through all 10 confidence levels. Each inner step adds one row to <code>results.2</code> with <code>rbind()</code>.</p>
+  <p>The smallest case, σ = 0.1, needs 1 or 2 boxes. The largest, σ = 1 at 99% confidence, needs 107.</p>`,
+  widget:() => `<div class="panel"><div class="tabs" id="looptabs"><button type="button" data-v="grid" aria-pressed="${LOOP.view === 'grid'}">Grid</button><button type="button" data-v="plot" aria-pressed="${LOOP.view === 'plot'}">Plot</button></div>
+    <pre class="code" id="loopcode">${LOOP_LINES.map(l => `<span class="ln">${esc(l)}</span>`).join('\n')}</pre>
+    <div class="row"><button type="button" id="loopagain">Run the loop again</button></div>
+    <p class="cap">sigma_values runs from 0.1 to 1 by 0.1 and confidence_levels from 0.90 to 0.99 by 0.01, so results.2 ends with 10 × 10 = 100 rows.</p></div>`,
+  enter:() => { LOOP.view = 'grid';
+    document.querySelectorAll('#looptabs button').forEach(b => b.onclick = () => { LOOP.view = b.dataset.v; pressTabs('looptabs', 'v', LOOP.view); $('stagecap').innerHTML = loopLegend(); restart(); });
+    $('loopagain').onclick = () => { LOOP.view = 'grid'; pressTabs('looptabs', 'v', 'grid'); $('stagecap').innerHTML = loopLegend(); restart(); }; },
+  tick:t => loopTick(t), draw:drawLoop },
+
+{ title:'Lotka-Volterra predator and prey model', dur:9000,
+  legend:legendFor([['tc', 'Prey'], ['ta', 'Predator']]),
+  body:`<p>R can also run process models, where equations say how a system changes over time. The Lotka-Volterra model links a prey population x and a predator population y.</p>
+  <ul><li>α is the growth rate of the prey</li><li>β is the rate at which predators eat prey</li><li>δ is how fast predators grow from the prey they eat</li><li>γ is the death rate of the predators</li></ul>
+  <p><code>deSolve::ode()</code> takes the starting sizes, the times, a function that returns the rates of change, and the parameters. It returns the two populations at each time. The prey peak first and the predators follow, and the same cycle repeats.</p>`,
+  widget:() => `<div class="panel"><h3>The model as the code runs it</h3><div class="model">dx/dt = αx − βxy<br>dy/dt = δβxy − γy</div>
+    <p class="cap">The code multiplies the predator gain by β as well as δ, so δ is the share of eaten prey that becomes new predators. The written equation in the notes has δXY, without β.</p></div>
+    <div class="panel"><h3>Change the parameters</h3><div class="ctl">${LV_SL.map(([k, lab, mn, mx, st]) => `<label for="lv-${k}">${lab}</label><input id="lv-${k}" type="range" min="${mn}" max="${mx}" step="${st}" value="${LVS.p[k]}"><output id="lvo-${k}"></output>`).join('')}</div>
+    <div class="row"><button type="button" id="lvreset">Back to the notes' values</button></div><p class="cap" id="lvcap"></p></div>
+    <div class="panel"><h3>From the notes</h3>${code('LV.derv <- function(t, initial, parameters) {\n  with(as.list(c(initial, parameters)), {\n    dx <- alpha * x - beta * x * y\n    dy <- delta * beta * x * y - gamma * y\n    return(list(c(x = dx, y = dy)))\n  })\n}\node(y = c(x = 1, y = 2), times = seq(0, 50, by = 0.5),\n    func = LV.derv, parms = c(alpha = 1, beta = 0.2, delta = 0.5, gamma = 0.2))')}</div>`,
+  enter:() => { LVS.p = {...LVP0}; lvUpdate();
+    LV_SL.forEach(([k]) => { $('lv-' + k).oninput = e => { LVS.p[k] = Math.round(+e.target.value * 100) / 100; lvUpdate(); finish(); }; });
+    $('lvreset').onclick = () => { LVS.p = {...LVP0}; lvUpdate(); restart(); }; },
+  draw:drawLV },
+
+{ title:'Choosing r, d, p or q', dur:1600,
+  legend:'',
+  body:`<p>Most simulation code comes down to picking the right one of the four letters.</p>
+  <ul><li><b>r</b> when you need made-up data.</li><li><b>d</b> for the probability of one exact count, or the height of a curve.</li><li><b>p</b> for the probability of a value or less, or more with <code>lower.tail = FALSE</code>.</li><li><b>q</b> when you have a probability and need the value, such as a critical z.</li></ul>`,
+  widget:quizWidget, enter:() => quizBind(), draw:drawOverview }
+];
+function loopLegend(){ return LOOP.view === 'plot' ? legendFor(LCONF.map(([c, tok]) => [tok, (90 + c) + '% confidence'])) : ''; }
+
+/* ---------- engine ---------- */
+const svg = $('stage');
+let idx = 0, t0 = 0, raf = null;
+function render(now){ const s = STEPS[idx], el = now - t0, dur = REDUCED ? 0 : s.dur, t = dur ? clamp(el / dur) : 1;
+  svg.innerHTML = s.draw(t, now); svg.style.opacity = REDUCED ? 1 : clamp(el / 300).toFixed(3);
+  if (s.tick) s.tick(t, now);
+  return t < 1 || el < 320 || (s.live && s.live(now)); }
+function loop(now){ raf = render(now) ? requestAnimationFrame(loop) : null; }
+function requestRender(){ if (!raf) raf = requestAnimationFrame(loop); }
+function restart(){ t0 = performance.now(); if (raf) cancelAnimationFrame(raf); raf = null; requestRender(); }
+function finish(){ t0 = performance.now() - (REDUCED ? 0 : STEPS[idx].dur) - 400; requestRender(); }
+function go(i){
+  idx = clamp(i, 0, STEPS.length - 1); const s = STEPS[idx], now = performance.now(); t0 = now;
+  $('stepnum').textContent = idx + 1; $('steptitle').textContent = s.title; $('stepbody').innerHTML = s.body;
+  $('widget').innerHTML = s.widget ? s.widget() : ''; $('stagecap').innerHTML = s.legend || '';
+  $('prev').disabled = idx === 0; $('next').disabled = idx === STEPS.length - 1;
+  document.querySelectorAll('#dots button').forEach((b, j) => { b.removeAttribute('aria-current'); if (j === idx) b.setAttribute('aria-current', 'step'); });
+  if (s.enter) s.enter(now);
+  const h = 'step-' + (idx + 1); if (location.hash.slice(1) !== h){ try { history.replaceState(null, '', '#' + h); } catch(e) {} }
+  if (raf) cancelAnimationFrame(raf); raf = null; requestRender(); }
+$('stepcount').textContent = STEPS.length;
+$('dots').innerHTML = STEPS.map((s, i) => `<li><button type="button" aria-label="Step ${i + 1}: ${s.title}">${i + 1}</button></li>`).join('');
+document.querySelectorAll('#dots button').forEach((b, i) => b.addEventListener('click', () => go(i)));
+$('prev').addEventListener('click', () => go(idx - 1));
+$('next').addEventListener('click', () => go(idx + 1));
+$('replay').addEventListener('click', () => go(idx));
+document.addEventListener('keydown', e => { const tg = e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || (tg === 'BUTTON' && e.key === ' ')) return;
+  if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
+function fromHash(){ const m = /^#step-(\d+)$/.exec(location.hash); return m ? clamp(+m[1] - 1, 0, STEPS.length - 1) : 0; }
+window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== idx) go(i); });
+go(fromHash());
+</script>
+</body>
+</html>
