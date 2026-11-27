@@ -8,7 +8,7 @@ Animated, step-by-step walkthroughs of statistical methods in R, built for CPSC 
 |---|---|
 | [PCA, step by step](https://eminesenkardesler.github.io/StatIntroR/pca/) | Scaling, finding PC1 and PC2, eigenvalues, the scree plot, scores and loadings, on the Romano-British pottery data |
 | [Experimental design, step by step](https://eminesenkardesler.github.io/StatIntroR/experimental-design/) | Completely randomized, randomized complete block, Latin square and split-plot designs, Hasse diagrams, contrast coding and planned contrasts |
-| [Simulation and models, step by step](https://eminesenkardesler.github.io/StatIntroR/simulation/) | Random numbers and `set.seed()`, the binomial, Poisson and normal r, d, p and q functions, simulating an experiment with `mapply()`, sample size with nested loops, and the Lotka-Volterra predator and prey model |
+| [Simulation and models, step by step](https://eminesenkardesler.github.io/StatIntroR/simulation/) | The binomial, Poisson and normal r, d, p and q functions, simulating an experiment with `mapply()`, sample size with nested loops, and the Lotka-Volterra predator and prey model |
 
 Use Next and Back or the arrow keys to move through the steps. Adding `#step-3` to a page's address opens step 3 directly.
 
